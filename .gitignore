@@ -17,8 +17,12 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
-# local claude config
-.claude/
+# claude config: share project settings, skills, agents, hooks; keep local state private
+.claude/*
+!.claude/settings.json
+!.claude/skills/
+!.claude/agents/
+!.claude/hooks/
 
 # git worktrees
 .worktrees/

@@ -8,6 +8,6 @@ export default [
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
-    ignores: ['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'public/sw.js'],
+    ignores: ['.claude/**', '.worktrees/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'public/sw.js'],
   },
 ]

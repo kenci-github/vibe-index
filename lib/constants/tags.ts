@@ -41,3 +41,8 @@ export const TAG_GROUPS = [
   { label: 'Intent', tags: INTENT_TAGS },
   { label: 'Moment', tags: MOMENT_TAGS },
 ] as const
+
+/** "late-night" → "late night" */
+export function tagLabel(tag: string): string {
+  return tag.replace(/-/g, ' ')
+}

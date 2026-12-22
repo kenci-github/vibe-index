@@ -50,26 +50,26 @@ export default function CreatorAttribution({
   variant = 'card',
 }: CreatorAttributionProps) {
   const Icon = PLATFORM_ICON[platform]
-  const label = PLATFORM_LABEL[platform]
   const displayHandle = handle.startsWith('@') ? handle : `@${handle}`
+  const label = PLATFORM_LABEL[platform]
 
   if (variant === 'detail') {
     return (
       <div className="flex items-center gap-1.5">
-        <span className="text-xs text-warm-gray-mid">Discovered via</span>
+        <span className="text-sm text-warm-gray-mid">Discovered via</span>
         {videoUrl ? (
           <a
             href={videoUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1 text-xs font-medium text-foreground hover:text-accent transition-colors"
-            aria-label={`View on ${label}`}
+            className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-accent-ink transition-colors"
+            aria-label={`${displayHandle} on ${label}`}
           >
             <Icon className="h-3 w-3 shrink-0" />
             <span>{displayHandle}</span>
           </a>
         ) : (
-          <span className="flex items-center gap-1 text-xs font-medium text-foreground">
+          <span className="flex items-center gap-1 text-sm font-medium text-foreground">
             <Icon className="h-3 w-3 shrink-0" />
             <span>{displayHandle}</span>
           </span>
@@ -78,11 +78,10 @@ export default function CreatorAttribution({
     )
   }
 
-  // card variant — white text on dark gradient overlay
   return (
-    <div className="flex items-center gap-1 mt-0.5">
-      <Icon className="h-2.5 w-2.5 text-white/60 shrink-0" />
-      <span className="text-[10px] text-white/60 truncate">{displayHandle}</span>
-    </div>
+    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-warm-gray-mid">
+      <Icon className="h-3 w-3 shrink-0" />
+      <span className="truncate">{displayHandle}</span>
+    </p>
   )
 }

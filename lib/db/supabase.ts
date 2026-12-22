@@ -8,11 +8,13 @@ const key =
 
 export const supabase = createClient(url, key)
 
-export async function getPlaces(filters: ActiveFilters, offset: number = 0, limit: number = 20): Promise<Place[]> {
+export type PlacesPage = { places: Place[]; total: number; failed: boolean }
+
+export async function getPlaces(filters: ActiveFilters, offset: number = 0, limit: number = 20): Promise<PlacesPage> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let query: any = supabase
     .from('places_with_location')
-    .select('*')
+    .select('*', { count: 'exact' })
     .eq('active', true)
 
   if (filters.cityId) query = query.eq('city_id', filters.cityId)
@@ -21,12 +23,13 @@ export async function getPlaces(filters: ActiveFilters, offset: number = 0, limi
   if (filters.intentTags.length) query = query.contains('intent_tags', filters.intentTags)
   if (filters.momentTags.length) query = query.contains('moment_tags', filters.momentTags)
 
-  const { data, error } = await query
+  const { data, error, count } = await query
     .order('featured', { ascending: false })
     .order('created_at', { ascending: false })
+    .order('id') // many rows share a created_at; without this, pages overlap
     .range(offset, offset + limit - 1)
-  if (error) { console.error('getPlaces error:', error); return [] }
-  return (data as Place[]) ?? []
+  if (error) { console.error('getPlaces error:', error); return { places: [], total: 0, failed: true } }
+  return { places: (data as Place[]) ?? [], total: count ?? 0, failed: false }
 }
 
 export async function getCities(): Promise<(City & { country: Country })[]> {
@@ -35,7 +38,8 @@ export async function getCities(): Promise<(City & { country: Country })[]> {
     .select('*, country:countries(*)')
     .eq('active', true)
     .order('name')
-  if (error) { console.error('getCities error:', error); return [] }
+  // Throws so callers never cache an outage as "no cities"
+  if (error) throw new Error(`getCities failed: ${error.message}`)
   return (data as (City & { country: Country })[]) ?? []
 }
 
@@ -79,6 +83,29 @@ export async function getRelatedPlaces(
   return data as Place[]
 }
 
+/** Places in other cities that share the most taste tags with the source place. */
+export async function getSameVibePlaces(
+  src: Pick<Place, 'id' | 'city_id' | 'taste_tags'>,
+  limit = 8
+): Promise<Place[]> {
+  const tags = src.taste_tags ?? []
+  if (!tags.length) return []
+
+  // shortcut: ranks the newest 60 overlapping places in memory; move to an RPC when the index outgrows that
+  const { data, error } = await supabase
+    .from('places_with_location')
+    .select('*')
+    .eq('active', true)
+    .neq('city_id', src.city_id)
+    .overlaps('taste_tags', tags)
+    .order('created_at', { ascending: false })
+    .limit(60)
+  if (error || !data) return []
+
+  const shared = (p: Place) => p.taste_tags.filter((t) => tags.includes(t)).length
+  return (data as Place[]).sort((a, b) => shared(b) - shared(a)).slice(0, limit)
+}
+
 export async function getWaitlistCount(cityId: string): Promise<number> {
   const { count } = await supabase
     .from('waitlist')
@@ -114,6 +141,7 @@ export async function getTasteAffinityPlaces(
   return (data as Place[]).sort((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0))
 }
 
+/** Throws on failure so the saved page can tell an outage from an empty list. */
 export async function getSavedPlaces(ids: string[]): Promise<Place[]> {
   if (!ids.length) return []
   const { data, error } = await supabase
@@ -121,6 +149,6 @@ export async function getSavedPlaces(ids: string[]): Promise<Place[]> {
     .select('*')
     .in('id', ids)
     .eq('active', true)
-  if (error) { console.error('getSavedPlaces error:', error); return [] }
+  if (error) throw error
   return (data as Place[]) ?? []
 }

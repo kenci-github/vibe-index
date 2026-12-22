@@ -1,70 +1,62 @@
 'use client'
 
 import { useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { X } from 'lucide-react'
 
-export default function TopNavSearch() {
-  const [value, setValue] = useState('')
+function SearchField({ query }: { query: string }) {
+  const [value, setValue] = useState(query)
+  const pathname = usePathname()
+  const router = useRouter()
 
-  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter' && value.trim().length >= 2) {
-      window.dispatchEvent(new CustomEvent('vibe-search', { detail: { query: value.trim() } }))
-    }
+  // On home the feed reads ?q= itself, so skip the server round trip
+  function go(href: string) {
+    if (pathname === '/') window.history.replaceState(null, '', href)
+    else router.push(href)
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const q = value.trim()
+    if (q.length >= 2) go(`/?q=${encodeURIComponent(q)}`)
   }
 
   function handleClear() {
     setValue('')
-    window.dispatchEvent(new CustomEvent('vibe-search-clear'))
+    if (query) go('/')
   }
 
   return (
-    <div style={{ flex: 1, maxWidth: 460, margin: '0 auto' }}>
-      <div
-        style={{
-          display: 'flex', alignItems: 'center', gap: 10,
-          height: 42, border: '1.5px solid var(--border)', borderRadius: 40,
-          background: 'var(--surface)', padding: '0 14px',
-          transition: 'border-color 0.15s, box-shadow 0.15s',
-        }}
-        onFocusCapture={e => {
-          (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--accent)'
-          ;(e.currentTarget as HTMLDivElement).style.boxShadow = '0 0 0 3px var(--accent-light)'
-        }}
-        onBlurCapture={e => {
-          (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--border)'
-          ;(e.currentTarget as HTMLDivElement).style.boxShadow = 'none'
-        }}
-      >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{ color: 'var(--accent)', flexShrink: 0 }}>
-          <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" />
-        </svg>
-        <input
-          type="text"
-          value={value}
-          onChange={e => setValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Try 'dim cozy bar'…"
-          style={{
-            flex: 1, border: 'none', background: 'transparent',
-            fontSize: 13, fontFamily: 'inherit',
-            color: 'oklch(0.25 0.01 50)', outline: 'none', minWidth: 0,
-          }}
-        />
-        {value ? (
-          <button
-            onClick={handleClear}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ color: 'var(--dim)' }}>
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
-        ) : (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--dim)', flexShrink: 0 }}>
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-        )}
-      </div>
-    </div>
+    <form
+      role="search"
+      onSubmit={handleSubmit}
+      className="flex h-11 items-center gap-3 rounded-full bg-design-surface pl-5 pr-1 ring-1 ring-transparent transition-shadow focus-within:ring-2 focus-within:ring-accent"
+    >
+      <span aria-hidden="true" className="text-[15px] text-accent">✦</span>
+      <input
+        type="text"
+        value={value}
+        maxLength={200}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Try “dim cozy bar”"
+        aria-label="Search places by vibe"
+        className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-warm-gray-mid focus:outline-none"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={handleClear}
+          aria-label="Clear search"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-warm-gray-mid hover:text-foreground"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+    </form>
   )
+}
+
+export default function TopNavSearch() {
+  const query = useSearchParams().get('q') ?? ''
+  return <SearchField key={query} query={query} />
 }

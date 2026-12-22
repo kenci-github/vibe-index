@@ -1,5 +1,4 @@
 import Image from 'next/image'
-import { FLAG_MAP } from '@/lib/constants/flags'
 import type { City, Country } from '@/types'
 
 interface CityHeroProps {
@@ -7,38 +6,26 @@ interface CityHeroProps {
 }
 
 export default function CityHero({ city }: CityHeroProps) {
-  if (!city) return null
+  // Nothing editorial to add beyond the name already in the city picker
+  if (!city || (!city.hero_image_url && !city.tagline)) return null
 
-  const flag = FLAG_MAP[city.country.code] ?? ''
-  const hasImage = !!city.hero_image_url
+  if (!city.hero_image_url) {
+    return (
+      <div className="mt-4 rounded-2xl bg-accent/10 px-5 py-4 lg:mt-8">
+        <p className="font-display text-[22px] font-semibold leading-tight">{city.name}</p>
+        <p className="mt-0.5 text-[15px] text-warm-gray-mid">{city.tagline}</p>
+      </div>
+    )
+  }
 
   return (
-    <div className="relative mx-4 mt-3 overflow-hidden rounded-2xl">
-      {hasImage ? (
-        <>
-          <Image
-            src={city.hero_image_url!}
-            alt={city.name}
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) calc(100vw - 32px), 736px"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-          <div className="relative p-4 pt-24">
-            <p className="text-xl font-bold text-white">{flag} {city.name}</p>
-            {city.tagline && (
-              <p className="mt-0.5 text-sm italic text-white/80">{city.tagline}</p>
-            )}
-          </div>
-        </>
-      ) : (
-        <div className="bg-gradient-to-br from-accent/20 to-accent/5 p-4">
-          <p className="text-xl font-bold text-gray-900">{flag} {city.name}</p>
-          {city.tagline && (
-            <p className="mt-0.5 text-sm italic text-gray-500">{city.tagline}</p>
-          )}
-        </div>
-      )}
+    <div className="relative mt-4 overflow-hidden rounded-2xl lg:mt-8">
+      <Image src={city.hero_image_url} alt="" fill className="object-cover" sizes="(min-width: 1024px) 80vw, 100vw" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+      <div className="relative px-5 pb-5 pt-28 text-white lg:pt-48">
+        <p className="font-display text-4xl font-semibold leading-tight">{city.name}</p>
+        {city.tagline && <p className="mt-1 text-[15px]">{city.tagline}</p>}
+      </div>
     </div>
   )
 }

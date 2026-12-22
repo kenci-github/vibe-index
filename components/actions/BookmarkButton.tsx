@@ -1,65 +1,44 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { Heart } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { isBookmarked, toggleBookmark } from '@/lib/storage/bookmarks'
+import { toggleBookmark, useBookmarkIds } from '@/lib/storage/bookmarks'
 import { logEvent } from '@/lib/analytics/events'
 
 interface BookmarkButtonProps {
   id: string
+  name: string
   className?: string
 }
 
-export default function BookmarkButton({ id, className }: BookmarkButtonProps) {
-  const [saved, setSaved] = useState(false)
-  const [animating, setAnimating] = useState(false)
+export default function BookmarkButton({ id, name, className }: BookmarkButtonProps) {
+  const saved = useBookmarkIds().includes(id)
+  const [justSaved, setJustSaved] = useState(false)
 
-  useEffect(() => {
-    setSaved(isBookmarked(id))
-  }, [id])
-
-  function handleClick(e: React.MouseEvent) {
-    e.preventDefault()
-    e.stopPropagation()
+  function handleClick() {
     const next = toggleBookmark(id)
-    setSaved(next)
-    if (next) {
-      setAnimating(true)
-      setTimeout(() => setAnimating(false), 300)
-    }
+    setJustSaved(next)
     logEvent({ event_type: 'bookmark_tapped', place_id: id, metadata: { saved: next } })
   }
 
   return (
     <button
+      type="button"
       onClick={handleClick}
-      aria-label={saved ? 'Remove bookmark' : 'Save place'}
-      className={cn('flex items-center justify-center', className)}
-      style={{
-        width: 34,
-        height: 34,
-        borderRadius: '50%',
-        cursor: 'pointer',
-        background: saved ? 'var(--accent)' : 'white',
-        color: saved ? 'white' : 'oklch(0.18 0.01 50)',
-        border: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        animation: animating
-          ? 'springBounce 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards'
-          : 'none',
-      }}
+      aria-label={saved ? `Remove bookmark: ${name}` : `Save ${name}`}
+      // 44px target around a 36px disc
+      className={cn('flex h-11 w-11 items-center justify-center rounded-full', className)}
     >
-      {saved ? (
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2">
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-        </svg>
-      ) : (
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-        </svg>
-      )}
+      <span
+        className={cn(
+          'flex h-9 w-9 items-center justify-center rounded-full shadow-[0_1px_6px_rgba(26,24,20,0.18)] transition-colors',
+          saved ? 'bg-accent text-white' : 'bg-white text-foreground',
+          saved && justSaved && 'animate-spring'
+        )}
+      >
+        <Heart className={cn('h-4 w-4', saved && 'fill-current')} strokeWidth={2} aria-hidden="true" />
+      </span>
     </button>
   )
 }

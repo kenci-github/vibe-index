@@ -61,7 +61,7 @@ test.describe('Mobile 390px visual checks', () => {
     await page.goto('/', { timeout: 30000 });
     await page.waitForSelector('a[href^="/place/"]', { timeout: 20000 }).catch(() => {});
 
-    const searchInput = page.locator('input[type="text"], input[placeholder*="vibe"], input[placeholder*="date"], input[placeholder*="mood"], input[placeholder*="feel"]').first();
+    const searchInput = page.locator('input[type="text"]:visible').first();
     await expect(searchInput).toBeVisible();
 
     // Search bar should be at least 48px tall

@@ -13,15 +13,12 @@ export default function GlobalError({ error, reset }: ErrorProps) {
   }, [error])
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
-      <p className="text-5xl font-bold text-accent">!</p>
-      <p className="mt-3 text-base font-semibold text-gray-700">Something went wrong</p>
-      <p className="mt-1 text-sm text-gray-400">
-        We hit a snag loading this page.
-      </p>
+    <div className="mx-auto max-w-xl px-4 pb-28 pt-24">
+      <h1 className="font-display text-[42px] font-semibold leading-tight">Something went wrong</h1>
+      <p className="mt-3 text-lg text-warm-gray-mid">We hit a snag loading this page.</p>
       <button
         onClick={reset}
-        className="mt-6 rounded-full bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white"
+        className="mt-8 inline-flex min-h-[52px] items-center rounded-full bg-accent-ink px-7 text-base font-semibold text-white transition-colors hover:bg-foreground"
       >
         Try again
       </button>

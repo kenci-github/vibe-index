@@ -49,3 +49,33 @@
 - **Session 3** — Place detail refinements, bookmark count, share improvements
 - **Session 4** — PWA manifest, offline support, mobile polish
 - **Session 5** — Vercel deploy, production environment, smoke testing
+
+---
+
+## Site-wide improvement pass (2026-12-22)
+
+### Added
+- `MoodSentence`: the home headline is the filter ("Somewhere dim for a date, late at night")
+- "Same vibe, other cities" row on place pages; tags on place pages link to the matching feed
+- `BackLink` returns to the feed with its search and filters intact
+- Shareable searches (`/?q=`), error states with retry, exact result counts
+- `lib/filters.ts`, `lib/video.ts`; tests for search, video links and the main flows
+
+### Changed
+- One type and colour system again: Cormorant Garamond, DM Sans, `#C4622D`. `accent-ink` (`#A84E1F`) is the AA-contrast shade for text and buttons
+- Home is server-rendered; city and bookmarks are read from localStorage through hooks; the URL holds filters and search
+- Search ranks by tag overlap, matches place names, and ignores a category guess that has no places
+- Videos use each platform's player iframe instead of injected oEmbed HTML
+
+### Fixed
+- Video players were blocked by the CSP
+- Feed pages could overlap because rows share a `created_at`
+- Browser Back to a filtered feed showed unfiltered places; the Back arrow now returns to Saved when you came from there
+- `/api/submit` stored `javascript:` links; only `http(s)` is accepted now
+- "Girls' night" chip uses the `girls-night` tag (was `loud` + `group`, which hid most matches)
+- Home caches the city list for an hour instead of querying it on every visit
+- Desktop city menu could ignore a choice or stay open in Safari
+- Black input borders, blocked pinch zoom, unlabelled form fields, off-screen city sheet reachable by keyboard
+
+### Removed
+- Placeholder map (positions were invented), the Sort pill (did nothing), `StarRating`, `ActiveFilterBanner`

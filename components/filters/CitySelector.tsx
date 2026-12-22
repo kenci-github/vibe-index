@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { Check } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Check, ChevronDown, MapPin } from 'lucide-react'
+import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetTrigger } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { FLAG_MAP } from '@/lib/constants/flags'
 import { logEvent } from '@/lib/analytics/events'
@@ -12,244 +12,162 @@ interface CitySelectorProps {
   cities: (City & { country: Country })[]
   selectedCityId: string | null
   onSelect: (cityId: string | null) => void
+  /** Pill trigger for the mobile header. */
+  compact?: boolean
+  /** Shown when nothing is selected. Setting it also removes the "Explore Everywhere" option. */
+  placeholder?: string
+  id?: string
+  describedBy?: string
 }
 
-const Chevron = () => (
-  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ flexShrink: 0, color: 'var(--dim)' }}>
-    <path d="M2 4L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-)
+const DESKTOP = '(min-width: 1024px)'
 
-export default function CitySelector({ cities, selectedCityId, onSelect }: CitySelectorProps) {
+function subscribeDesktop(onChange: () => void) {
+  const mq = window.matchMedia(DESKTOP)
+  mq.addEventListener('change', onChange)
+  return () => mq.removeEventListener('change', onChange)
+}
+
+export default function CitySelector({ cities, selectedCityId, onSelect, compact = false, placeholder, id, describedBy }: CitySelectorProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const [isMobile, setIsMobile] = useState(true)
-  const [mounted, setMounted] = useState(false)
-  const searchRef = useRef<HTMLInputElement>(null)
+  const isDesktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => false)
 
+  const menuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    setMounted(true)
-    const check = () => setIsMobile(window.innerWidth < 1024)
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [])
-
-  useEffect(() => {
-    if (open && searchRef.current) {
-      setTimeout(() => searchRef.current?.focus(), 150)
+    if (!open || !isDesktop) return
+    const closeIfOutside = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setOpen(false)
     }
-  }, [open])
+    document.addEventListener('pointerdown', closeIfOutside)
+    return () => document.removeEventListener('pointerdown', closeIfOutside)
+  }, [open, isDesktop])
 
   const selectedCity = cities.find((c) => c.id === selectedCityId)
-  const triggerLabel = selectedCity ? selectedCity.name : 'Explore Everywhere'
+  const label = selectedCity?.name ?? placeholder ?? 'Explore Everywhere'
 
-  const filtered = search.trim()
-    ? cities.filter(
-        (c) =>
-          c.name.toLowerCase().includes(search.toLowerCase()) ||
-          c.country.name.toLowerCase().includes(search.toLowerCase())
-      )
-    : cities
+  const needle = search.trim().toLowerCase()
+  const options: { id: string | null; name: string; hint: string }[] = [
+    ...(placeholder || needle ? [] : [{ id: null, name: 'Explore Everywhere', hint: '' }]),
+    ...cities
+      .filter((c) => `${c.name} ${c.country.name}`.toLowerCase().includes(needle))
+      .map((c) => ({ id: c.id, name: c.name, hint: `${FLAG_MAP[c.country.code] ?? ''} ${c.country.name}`.trim() })),
+  ]
 
-  // Group by country
-  const grouped = filtered.reduce<Record<string, { country: Country; cities: (City & { country: Country })[] }>>(
-    (acc, city) => {
-      const key = city.country.id
-      if (!acc[key]) acc[key] = { country: city.country, cities: [] }
-      acc[key].cities.push(city)
-      return acc
-    },
-    {}
-  )
-  const groups = Object.values(grouped).sort((a, b) => a.country.name.localeCompare(b.country.name))
-
-  function close() {
-    setOpen(false)
-    setSearch('')
+  function handleOpenChange(next: boolean) {
+    setOpen(next)
+    if (!next) setSearch('')
   }
 
   function handleSelect(cityId: string | null) {
     logEvent({ event_type: 'city_selected', city_id: cityId ?? undefined })
     onSelect(cityId)
-    close()
+    handleOpenChange(false)
   }
 
-  // ── Desktop: custom dropdown matching prototype ──────────────────────────────
-  if (!isMobile) {
-    return (
-      <div style={{ position: 'relative' }}>
-        <button
-          onClick={() => setOpen(!open)}
-          style={{
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '10px 13px', border: '1.5px solid var(--border)',
-            borderRadius: 11, background: 'var(--surface)',
-            fontSize: 13, fontWeight: 600, cursor: 'pointer',
-          }}
-        >
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 15 }}>🌐</span>
-            {triggerLabel}
-          </span>
-          <Chevron />
-        </button>
-
-        {open && (
+  const triggerProps = {
+    id,
+    type: 'button' as const,
+    'aria-describedby': describedBy,
+    className: cn(
+      'flex min-h-11 items-center gap-2 border border-border bg-white text-left font-medium transition-colors hover:border-foreground/40',
+      compact ? 'min-w-0 rounded-full px-3.5 text-sm' : 'w-full rounded-xl px-3.5 text-base lg:text-sm'
+    ),
+  }
+  const triggerContent = (
+    <>
+      <MapPin className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+      <span className={cn('min-w-0 flex-1 truncate', !selectedCity && placeholder && 'text-warm-gray-mid')}>
+        {compact && !selectedCity ? (
           <>
-            <div onClick={close} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
-            <div style={{
-              position: 'absolute', top: 'calc(100% + 5px)', left: 0, right: 0,
-              background: 'white', border: '1px solid var(--border)', borderRadius: 11,
-              boxShadow: '0 8px 24px oklch(0 0 0/0.1)', overflow: 'hidden', zIndex: 50,
-            }}>
-              {/* Explore Everywhere */}
-              <div
-                onClick={() => handleSelect(null)}
-                style={{
-                  padding: '10px 13px', fontSize: 12.5, cursor: 'pointer',
-                  background: selectedCityId === null ? 'var(--accent-light)' : 'transparent',
-                  color: selectedCityId === null ? 'var(--accent)' : 'inherit',
-                  fontWeight: selectedCityId === null ? 600 : 400,
-                  transition: 'background 0.1s',
-                }}
-                onMouseEnter={e => { if (selectedCityId !== null) (e.currentTarget as HTMLElement).style.background = 'var(--surface)' }}
-                onMouseLeave={e => { if (selectedCityId !== null) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
-              >
-                🌐 Explore Everywhere
-              </div>
-
-              {/* Cities */}
-              {cities.map((city) => {
-                const active = city.id === selectedCityId
-                return (
-                  <div
-                    key={city.id}
-                    onClick={() => handleSelect(city.id)}
-                    style={{
-                      padding: '10px 13px', fontSize: 12.5, cursor: 'pointer',
-                      background: active ? 'var(--accent-light)' : 'transparent',
-                      color: active ? 'var(--accent)' : 'inherit',
-                      fontWeight: active ? 600 : 400,
-                      transition: 'background 0.1s',
-                    }}
-                    onMouseEnter={e => { if (!active) (e.currentTarget as HTMLElement).style.background = 'var(--surface)' }}
-                    onMouseLeave={e => { if (!active) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
-                  >
-                    {FLAG_MAP[city.country.code] ?? ''} {city.name}
-                  </div>
-                )
-              })}
-            </div>
+            <span className="sr-only">Explore </span>Everywhere
           </>
+        ) : (
+          label
+        )}
+      </span>
+      <ChevronDown className="h-4 w-4 shrink-0 text-warm-gray-mid" aria-hidden="true" />
+    </>
+  )
+
+  const list = (
+    <ul>
+      {options.map((option) => {
+        const active = option.id === selectedCityId && !(placeholder && !option.id)
+        return (
+          <li key={option.id ?? 'everywhere'}>
+            <button
+              type="button"
+              onClick={() => handleSelect(option.id)}
+              aria-label={option.name}
+              aria-current={active ? 'true' : undefined}
+              className={cn(
+                'flex min-h-[52px] w-full items-center gap-3 px-5 text-left transition-colors hover:bg-accent/5 focus-visible:-outline-offset-2 lg:min-h-11 lg:px-3.5',
+                active && 'font-semibold text-accent-ink'
+              )}
+            >
+              <span className="flex-1 text-base lg:text-[15px]">{option.name}</span>
+              <span className="text-[13px] font-normal text-warm-gray-mid lg:hidden">{option.hint}</span>
+              {active && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+            </button>
+          </li>
+        )
+      })}
+      {options.length === 0 && (
+        <li className="px-5 py-8 text-[15px] text-warm-gray-mid">No city called “{search.trim()}” yet.</li>
+      )}
+    </ul>
+  )
+
+  if (isDesktop) {
+    return (
+      <div
+        ref={menuRef}
+        className="relative"
+        onKeyDown={(e) => { if (e.key === 'Escape') handleOpenChange(false) }}
+        // Keyboard only. Safari doesn't focus clicked buttons, so a null target can mean a click inside the menu
+        onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) handleOpenChange(false) }}
+      >
+        <button {...triggerProps} onClick={() => handleOpenChange(!open)} aria-expanded={open}>
+          {triggerContent}
+        </button>
+        {open && (
+          <div className="absolute inset-x-0 top-[calc(100%+6px)] z-50 max-h-80 overflow-y-auto rounded-xl bg-white py-1.5 shadow-[0_10px_32px_rgba(60,35,20,0.18)]">
+            {list}
+          </div>
         )}
       </div>
     )
   }
 
-  // ── Mobile: bottom sheet ─────────────────────────────────────────────────────
-  const sheet = (
-    <>
-      <div
-        onClick={close}
-        className={cn(
-          'fixed inset-0 z-40 bg-black/40 transition-opacity duration-300',
-          open ? 'opacity-100' : 'pointer-events-none opacity-0'
-        )}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Select city"
-        className={cn(
-          'fixed bottom-0 left-0 right-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-300 ease-out',
-          open ? 'translate-y-0' : 'translate-y-full'
-        )}
-      >
-        <div className="flex justify-center pb-2 pt-3">
-          <div className="h-1 w-10 rounded-full bg-gray-200" />
-        </div>
-        <div className="px-4 pb-3">
-          <div className="flex items-center gap-2 rounded-xl bg-gray-100 px-3 py-2">
-            <span className="text-gray-400 text-sm">🔍</span>
-            <input
-              ref={searchRef}
-              type="text"
-              placeholder="Search cities..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 bg-transparent text-base text-gray-800 placeholder-gray-400 focus:outline-none"
-            />
-            {search && (
-              <button onClick={() => setSearch('')} className="text-xs text-gray-400">✕</button>
-            )}
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          <button
-            onClick={() => handleSelect(null)}
-            className={cn(
-              'flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors',
-              selectedCityId === null ? 'bg-accent/5 font-semibold text-accent' : 'text-gray-700 hover:bg-gray-50'
-            )}
-          >
-            <span className="text-lg">🌍</span>
-            <span className="flex-1 text-sm">Explore Everywhere</span>
-            {selectedCityId === null && <Check className="h-4 w-4 text-accent" />}
-          </button>
-          {groups.map(({ country, cities: groupCities }) => (
-            <div key={country.id}>
-              <div className="flex items-center gap-2 bg-gray-50 px-5 py-2">
-                <span>{FLAG_MAP[country.code] ?? ''}</span>
-                <span className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-                  {country.name}
-                </span>
-              </div>
-              {groupCities.map((city) => {
-                const active = city.id === selectedCityId
-                return (
-                  <button
-                    key={city.id}
-                    onClick={() => handleSelect(city.id)}
-                    className={cn(
-                      'flex w-full items-center px-5 py-3.5 text-left transition-colors',
-                      active ? 'bg-accent/5 font-semibold text-accent' : 'text-gray-700 hover:bg-gray-50'
-                    )}
-                  >
-                    <span className="flex-1 text-sm">{city.name}</span>
-                    {active && <Check className="h-4 w-4 text-accent" />}
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-          {groups.length === 0 && (
-            <div className="px-5 py-8 text-center text-sm text-gray-400">No cities found</div>
-          )}
-          <div className="h-8" />
-        </div>
-      </div>
-    </>
-  )
-
   return (
-    <>
-      <button
-        onClick={() => setOpen(true)}
-        style={{
-          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '10px 13px', border: '1.5px solid var(--border)',
-          borderRadius: 11, background: 'var(--surface)',
-          fontSize: 13, fontWeight: 600, cursor: 'pointer',
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetTrigger asChild>
+        <button {...triggerProps}>{triggerContent}</button>
+      </SheetTrigger>
+      <SheetContent
+        side="bottom"
+        // Focus the sheet, not the search field: the phone keyboard would cover the list
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus()
         }}
+        className="filter-sheet-content flex h-[85dvh] flex-col rounded-t-[20px] border-0 p-0 focus:outline-none"
       >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 15 }}>🌐</span>
-          {triggerLabel}
-        </span>
-        <Chevron />
-      </button>
-      {mounted && createPortal(sheet, document.body)}
-    </>
+        <SheetTitle className="px-5 pb-3 pt-5 font-display text-2xl font-semibold">Choose a city</SheetTitle>
+        <SheetDescription className="sr-only">Pick a city to see its places.</SheetDescription>
+        <div className="px-5 pb-3">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search cities"
+            placeholder="Search cities..."
+            className="min-h-12 w-full rounded-full border border-border bg-white px-5 text-base placeholder:text-warm-gray-mid"
+          />
+        </div>
+        <div className="flex-1 overflow-y-auto pb-[max(env(safe-area-inset-bottom),16px)]">{list}</div>
+      </SheetContent>
+    </Sheet>
   )
 }

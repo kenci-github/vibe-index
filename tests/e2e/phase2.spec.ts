@@ -220,17 +220,14 @@ test('Navigating to /?taste=cozy pre-selects the cozy tag', async ({ page }) => 
   // aria-pressed="true" is the most reliable selector.
   // Note: emoji chip buttons contain an icon + label (e.g. "🌿\nCozy"), so avoid
   // anchored regex — use a substring match instead to handle emoji prefix.
+  // FilterPill also exposes aria-pressed, so narrow to the emoji chip, which
+  // carries border-foreground when active in the mobile emoji-chip row.
   const cozyButton = page
-    .locator('button[aria-pressed="true"]')
+    .locator('button[aria-pressed="true"].border-foreground')
     .filter({ hasText: /cozy/i })
     .first()
 
   await expect(cozyButton).toBeVisible({ timeout: 10_000 })
-
-  // The active button carries border-foreground in the mobile emoji-chip row
-  // (bg-accent only applies in the sidebar wrap=true variant).
-  // Asserting the visible active chip circle has the foreground background.
-  await expect(cozyButton).toHaveClass(/border-foreground/, { timeout: 5_000 })
 
   // At least 1 place card must be visible, or the empty state must show.
   const cardCount = await countPlaceCards(page)

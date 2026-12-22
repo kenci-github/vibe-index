@@ -15,4 +15,8 @@ export const CATEGORIES: { value: PlaceCategory; label: string; emoji: string }[
   { value: 'experience', label: 'Experience',   emoji: '✨' },
 ]
 
+export function categoryLabel(value: PlaceCategory | null): string | null {
+  return CATEGORIES.find((c) => c.value === value)?.label ?? null
+}
+
 export const ALL_CATEGORIES = 'all' as const

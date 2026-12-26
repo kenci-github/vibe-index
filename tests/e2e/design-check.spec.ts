@@ -12,7 +12,7 @@ test('home feed renders with new design system', async ({ page }) => {
   await page.screenshot({ path: 'tests/screenshots/home-feed.png', fullPage: true })
 
   // Search bar has presence — tall enough
-  const searchInput = page.locator('input[type="text"], input[placeholder*="vibe"], input[placeholder*="date"], input[placeholder*="mood"]').first()
+  const searchInput = page.locator('input[type="text"]:visible').first()
   await expect(searchInput).toBeVisible()
   const inputBox = await searchInput.boundingBox()
   expect(inputBox?.height).toBeGreaterThan(48) // minimum 48px height
@@ -56,7 +56,7 @@ test('search returns results with interpretation strip', async ({ page }) => {
   await page.goto(BASE)
   await page.waitForLoadState('networkidle')
 
-  const searchInput = page.locator('input').first()
+  const searchInput = page.locator('input:visible').first()
   await searchInput.click()
   await searchInput.fill('cozy date night drinks')
   await searchInput.press('Enter')

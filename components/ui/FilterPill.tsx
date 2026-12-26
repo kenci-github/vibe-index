@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from '@/lib/utils'
+
 interface FilterPillProps {
   label: string
   active: boolean
@@ -10,20 +12,16 @@ interface FilterPillProps {
 export default function FilterPill({ label, active, onClick, className }: FilterPillProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      style={{
-        borderRadius: '20px',
-        fontSize: '12px',
-        padding: '6px 14px',
-        transition: 'all 0.14s ease',
-        border: active ? '1.5px solid var(--accent)' : '1.5px solid var(--border)',
-        background: active ? 'var(--accent-light)' : 'transparent',
-        color: active ? 'var(--accent)' : 'oklch(0.38 0.01 50)',
-        fontWeight: active ? 600 : 400,
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-      }}
-      className={className}
+      aria-pressed={active}
+      className={cn(
+        'min-h-11 whitespace-nowrap rounded-full border px-4 text-sm transition-colors lg:min-h-[34px] lg:px-3.5 lg:text-[13px]',
+        active
+          ? 'border-accent bg-accent/10 font-semibold text-accent-ink'
+          : 'border-border bg-white text-foreground hover:border-foreground/40',
+        className
+      )}
     >
       {label}
     </button>

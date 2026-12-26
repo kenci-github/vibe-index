@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vibe Index</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --accent:       oklch(0.58 0.14 32);
+    --accent-light: oklch(0.95 0.04 32);
+    --accent-mid:   oklch(0.72 0.11 32);
+    --border:       oklch(0.91 0.008 55);
+    --muted:        oklch(0.52 0.01 55);
+    --dim:          oklch(0.72 0.008 55);
+    --surface:      oklch(0.975 0.007 55);
+    --bg:           oklch(0.985 0.006 55);
+    --card:         #fff;
+    --text:         oklch(0.18 0.01 50);
+  }
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* horizontal scroll strip (mobile filters) */
+  .hscroll {
+    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .hscroll::-webkit-scrollbar { display: none; }
+
+  /* bottom sheet animation */
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "cardStyle": "photo",
+  "accent": "coral",
+  "density": "comfortable"
+}/*EDITMODE-END*/;
+
+const ACCENTS = {
+  coral:  { main:'oklch(0.58 0.14 32)',  light:'oklch(0.95 0.04 32)',  mid:'oklch(0.72 0.11 32)'  },
+  sage:   { main:'oklch(0.50 0.10 155)', light:'oklch(0.94 0.04 155)', mid:'oklch(0.66 0.09 155)'  },
+  indigo: { main:'oklch(0.50 0.16 270)', light:'oklch(0.94 0.05 270)', mid:'oklch(0.66 0.10 270)'  },
+};
+
+const PLACES = [
+  { id:1, name:'Rōko',              loc:'Shoreditch, London',   tags:['dim','date'],      curated:true,  r:4.9, n:218, type:'Restaurant · Bar',     hue:210 },
+  { id:2, name:'Sketch',            loc:'Mayfair, London',      tags:['chic','elegant'],  curated:false, r:4.8, n:431, type:'Restaurant · Gallery', hue:280 },
+  { id:3, name:'Bar Termini',       loc:'Soho, London',         tags:['cozy','dim'],      curated:false, r:4.7, n:189, type:'Cocktail Bar',          hue:25  },
+  { id:4, name:'Chiltern Firehouse',loc:'Marylebone, London',   tags:['sexy','chic'],     curated:true,  r:4.9, n:612, type:'Restaurant · Hotel',   hue:160 },
+  { id:5, name:'Nightjar',          loc:'Shoreditch, London',   tags:['intimate','dim'],  curated:false, r:4.8, n:304, type:'Speakeasy Bar',         hue:320 },
+  { id:6, name:'Casa Cruz',         loc:'Notting Hill, London', tags:['elegant','date'],  curated:false, r:4.7, n:177, type:'Restaurant',            hue:55  },
+  { id:7, name:'The Connaught Bar', loc:'Mayfair, London',      tags:['stylish','chic'],  curated:true,  r:5.0, n:509, type:'Hotel Bar',             hue:195 },
+  { id:8, name:'Xu Teahouse',       loc:'Soho, London',         tags:['cozy','intimate'], curated:false, r:4.6, n:142, type:'Teahouse · Bar',        hue:10  },
+];
+
+const VIBES   = ['sexy','cozy','chic','loud','dim','kinetic','earthy','elegant','stylish','playful','intimate'];
+const INTENTS = ['date','solo','group','chill','brunch','spa','late-night'];
+const MOMENTS = ['before-dinner','rainy-day','late-night','sunday-morning','after-shopping'];
+const CITIES  = ['Explore Everywhere','London','Paris','New York','Tokyo','Barcelona'];
+const SORTS   = ['Featured first','Rating','Most reviewed','Name A–Z'];
+
+/* ── hooks ── */
+function useWindowWidth() {
+  const [w, setW] = useState(window.innerWidth);
+  useEffect(() => {
+    const h = () => setW(window.innerWidth);
+    window.addEventListener('resize', h);
+    return () => window.removeEventListener('resize', h);
+  }, []);
+  return w;
+}
+
+/* ── icons ── */
+const Ico = {
+  heart: (f) => <svg width="15" height="15" viewBox="0 0 24 24" fill={f?'currentColor':'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>,
+  star:  () => <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>,
+  chevron: () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>,
+  x:     () => <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  search:() => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+  sparkle:() => <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.6H22l-6.2 4.5 2.4 7.6L12 17.2l-6.2 4.5 2.4-7.6L2 9.6h7.6z"/></svg>,
+  map:   () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>,
+  filter:() => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>,
+  compass:() => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88" fill="currentColor"/></svg>,
+  bookmark:() => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>,
+  plus:  () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+};
+
+/* ── place image ── */
+function PlaceImage({ place, height, scale = 1 }) {
+  const h = place.hue;
+  return (
+    <div style={{
+      height, overflow:'hidden', position:'relative', flexShrink:0,
+      background:`linear-gradient(155deg,oklch(0.36 0.08 ${h}) 0%,oklch(0.20 0.05 ${h+25}) 65%,oklch(0.13 0.03 ${h+50}) 100%)`,
+    }}>
+      <div style={{
+        position:'absolute',inset:0,
+        backgroundImage:`radial-gradient(circle at 25% 75%,oklch(0.55 0.10 ${h}) 0%,transparent 55%),radial-gradient(circle at 75% 20%,oklch(0.42 0.07 ${h+70}) 0%,transparent 50%)`,
+        opacity:0.65,
+        transform:`scale(${scale})`, transformOrigin:'center',
+        transition:'transform 0.45s ease',
+      }}/>
+      <div style={{position:'absolute',bottom:8,right:10,fontSize:9,letterSpacing:'0.1em',textTransform:'uppercase',color:`oklch(0.78 0.04 ${h})`,opacity:0.5,fontWeight:500}}>photo</div>
+    </div>
+  );
+}
+
+/* ── card ── */
+function Card({ place, saved, onSave, cardStyle, isMobile }) {
+  const [hov, setHov] = useState(false);
+  const [pop, setPop] = useState(false);
+  const imgH = isMobile ? 180 : 195;
+
+  const handleSave = (e) => {
+    e.stopPropagation();
+    if (!saved) { setPop(true); setTimeout(()=>setPop(false),500); }
+    onSave(place.id);
+  };
+
+  const HeartBtn = ({ dark }) => (
+    <button onClick={handleSave} style={{
+      position:'absolute',top:10,right:10,
+      width:34,height:34,borderRadius:'50%',border:'none',
+      background: saved ? 'var(--accent)' : dark ? 'oklch(1 0 0/0.88)' : 'white',
+      backdropFilter:'blur(8px)',
+      color: saved ? 'white' : 'oklch(0.3 0.01 50)',
+      display:'flex',alignItems:'center',justifyContent:'center',
+      boxShadow:'0 2px 8px oklch(0 0 0/0.15)',
+      transform: pop ? 'scale(1.45)' : 'scale(1)',
+      transition:'transform 0.25s cubic-bezier(0.34,1.56,0.64,1),background 0.15s,color 0.15s',
+      zIndex:2,
+    }}>{Ico.heart(saved)}</button>
+  );
+
+  if (cardStyle === 'overlay') {
+    return (
+      <div onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)} style={{
+        borderRadius:14,overflow:'hidden',cursor:'pointer',position:'relative',
+        aspectRatio:'3/4',
+        boxShadow:hov?'0 14px 44px oklch(0.1 0.02 50/0.2)':'0 2px 10px oklch(0.1 0.02 50/0.08)',
+        transform:hov&&!isMobile?'translateY(-3px)':'none',transition:'all 0.22s ease',
+      }}>
+        <PlaceImage place={place} height="100%" scale={hov?1.05:1}/>
+        <div style={{position:'absolute',inset:0,background:'linear-gradient(to top,oklch(0.07 0.02 50/0.92) 0%,oklch(0.14 0.02 50/0.45) 45%,transparent 100%)'}}/>
+        {place.curated && (
+          <div style={{position:'absolute',top:10,left:10,background:'oklch(0.12 0.02 50/0.72)',backdropFilter:'blur(10px)',color:'white',fontSize:9.5,fontWeight:700,letterSpacing:'0.09em',padding:'4px 10px',borderRadius:20,textTransform:'uppercase',display:'flex',alignItems:'center',gap:4,zIndex:2}}>
+            {Ico.sparkle()} Curated
+          </div>
+        )}
+        <HeartBtn dark/>
+        <div style={{position:'absolute',bottom:0,left:0,right:0,padding:'18px 14px 14px'}}>
+          <div style={{fontSize:17,fontWeight:800,color:'white',marginBottom:2,letterSpacing:'-0.02em'}}>{place.name}</div>
+          <div style={{fontSize:11.5,color:'oklch(0.82 0.01 55)',marginBottom:8,display:'flex',alignItems:'center',gap:3}}>
+            <span style={{fontSize:9}}>📍</span>{place.loc}
+          </div>
+          <div style={{display:'flex',gap:5,flexWrap:'wrap'}}>
+            {place.tags.map(t=><span key={t} style={{fontSize:10,fontWeight:600,padding:'3px 9px',borderRadius:20,background:'var(--accent)',color:'white'}}>{t}</span>)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)} style={{
+      borderRadius:14,overflow:'hidden',cursor:'pointer',
+      background:'var(--card)',border:'1px solid var(--border)',
+      boxShadow:hov&&!isMobile?'0 8px 30px oklch(0.1 0.02 50/0.13)':'0 1px 5px oklch(0.1 0.02 50/0.06)',
+      transform:hov&&!isMobile?'translateY(-2px)':'none',transition:'all 0.22s ease',
+    }}>
+      <div style={{position:'relative'}}>
+        <PlaceImage place={place} height={imgH} scale={hov?1.05:1}/>
+        {place.curated && (
+          <div style={{position:'absolute',top:10,left:10,background:'oklch(0.12 0.02 50/0.72)',backdropFilter:'blur(10px)',color:'white',fontSize:9.5,fontWeight:700,letterSpacing:'0.09em',padding:'4px 10px',borderRadius:20,textTransform:'uppercase',display:'flex',alignItems:'center',gap:4,zIndex:2}}>
+            {Ico.sparkle()} Curated
+          </div>
+        )}
+        <HeartBtn/>
+      </div>
+      <div style={{padding:'12px 14px 14px'}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:2}}>
+          <div style={{fontSize:14,fontWeight:700,letterSpacing:'-0.02em',lineHeight:1.2}}>{place.name}</div>
+          <div style={{display:'flex',alignItems:'center',gap:2,flexShrink:0,marginLeft:8}}>
+            {Ico.star()}<span style={{fontSize:11.5,fontWeight:600}}>{place.r}</span>
+          </div>
+        </div>
+        <div style={{fontSize:11.5,color:'var(--muted)',marginBottom:9,display:'flex',alignItems:'center',gap:3}}>
+          <span style={{fontSize:9}}>📍</span>{place.loc}
+        </div>
+        <div style={{display:'flex',gap:5,flexWrap:'wrap',alignItems:'center'}}>
+          {place.tags.map(t=><span key={t} style={{fontSize:10,fontWeight:600,padding:'3px 8px',borderRadius:20,background:'var(--accent-light)',color:'var(--accent)'}}>{t}</span>)}
+          <span style={{marginLeft:'auto',fontSize:10.5,color:'var(--dim)'}}>{place.type}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── pill ── */
+function Pill({ label, active, onClick }) {
+  return (
+    <button onClick={onClick} style={{
+      padding:'6px 14px',borderRadius:20,flexShrink:0,
+      border:`1.5px solid ${active?'var(--accent)':'var(--border)'}`,
+      background:active?'var(--accent-light)':'transparent',
+      color:active?'var(--accent)':'oklch(0.38 0.01 50)',
+      fontSize:12,fontWeight:active?600:400,
+      transition:'all 0.14s ease',whiteSpace:'nowrap',
+    }}>{label}</button>
+  );
+}
+
+/* ── filter section (sidebar) ── */
+function FilterSection({ title, items, active, toggle, collapsed, onCollapse }) {
+  const count = items.filter(i=>active.has(i)).length;
+  return (
+    <div style={{marginBottom:22}}>
+      <button onClick={onCollapse} style={{display:'flex',alignItems:'center',justifyContent:'space-between',width:'100%',background:'none',border:'none',padding:'0 0 9px'}}>
+        <span style={{fontSize:9.5,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--muted)',display:'flex',alignItems:'center',gap:6}}>
+          {title}
+          {count>0 && <span style={{background:'var(--accent)',color:'white',borderRadius:10,padding:'1px 6px',fontSize:9}}>{count}</span>}
+        </span>
+        <span style={{color:'var(--dim)',transform:collapsed?'rotate(-90deg)':'none',transition:'transform 0.2s',display:'flex'}}>{Ico.chevron()}</span>
+      </button>
+      {!collapsed && (
+        <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+          {items.map(v=><Pill key={v} label={v} active={active.has(v)} onClick={()=>toggle(v)}/>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── mobile bottom sheet filters ── */
+function FilterSheet({ onClose, vibes, intents, moments, setVibes, setIntents, setMoments, clearAll, allActive }) {
+  const tog = (setFn, val) => setFn(p=>{ const n=new Set(p); n.has(val)?n.delete(val):n.add(val); return n; });
+
+  return (
+    <>
+      {/* backdrop */}
+      <div onClick={onClose} style={{
+        position:'fixed',inset:0,background:'oklch(0 0 0/0.45)',zIndex:200,
+        animation:'fadeIn 0.2s ease',
+      }}/>
+      {/* sheet */}
+      <div style={{
+        position:'fixed',bottom:0,left:0,right:0,zIndex:201,
+        background:'white',borderRadius:'20px 20px 0 0',
+        padding:'0 20px 40px',
+        maxHeight:'85vh',overflowY:'auto',
+        animation:'slideUp 0.3s cubic-bezier(0.32,0.72,0,1)',
+        boxShadow:'0 -4px 40px oklch(0 0 0/0.15)',
+      }}>
+        {/* handle */}
+        <div style={{display:'flex',justifyContent:'center',padding:'12px 0 16px'}}>
+          <div style={{width:36,height:4,borderRadius:4,background:'var(--border)'}}/>
+        </div>
+        {/* header */}
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:22}}>
+          <div style={{fontSize:17,fontWeight:800}}>Filters</div>
+          <div style={{display:'flex',gap:12,alignItems:'center'}}>
+            {allActive.size>0 && (
+              <button onClick={clearAll} style={{background:'none',border:'none',color:'var(--accent)',fontWeight:600,fontSize:13}}>Clear all</button>
+            )}
+            <button onClick={onClose} style={{background:'var(--surface)',border:'none',width:32,height:32,borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',color:'var(--text)'}}>
+              {Ico.x()}
+            </button>
+          </div>
+        </div>
+
+        {[['Vibe', VIBES, vibes, setVibes],['Intent', INTENTS, intents, setIntents],['Moment', MOMENTS, moments, setMoments]].map(([title,items,active,setFn])=>(
+          <div key={title} style={{marginBottom:24}}>
+            <div style={{fontSize:10,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--muted)',marginBottom:10}}>{title}</div>
+            <div style={{display:'flex',flexWrap:'wrap',gap:7}}>
+              {items.map(v=><Pill key={v} label={v} active={active.has(v)} onClick={()=>tog(setFn,v)}/>)}
+            </div>
+          </div>
+        ))}
+
+        <button onClick={onClose} style={{
+          width:'100%',padding:'15px',borderRadius:14,border:'none',
+          background:'var(--accent)',color:'white',
+          fontSize:15,fontWeight:700,marginTop:4,
+        }}>
+          Show {'{'}results{'}'} places
+        </button>
+      </div>
+    </>
+  );
+}
+
+/* ── dropdown ── */
+function Dropdown({ options, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{position:'relative'}}>
+      <button onClick={()=>setOpen(!open)} style={{
+        display:'flex',alignItems:'center',gap:6,
+        padding:'7px 14px',borderRadius:20,
+        border:'1.5px solid var(--border)',background:'white',
+        color:'oklch(0.3 0.01 50)',fontSize:12,fontWeight:500,
+        whiteSpace:'nowrap',
+      }}>
+        {value} {Ico.chevron()}
+      </button>
+      {open && (
+        <>
+          <div onClick={()=>setOpen(false)} style={{position:'fixed',inset:0,zIndex:40}}/>
+          <div style={{
+            position:'absolute',top:'calc(100% + 6px)',right:0,
+            background:'white',border:'1px solid var(--border)',
+            borderRadius:12,boxShadow:'0 8px 28px oklch(0 0 0/0.12)',
+            overflow:'hidden',zIndex:50,minWidth:180,
+          }}>
+            {options.map(opt=>(
+              <div key={opt} onClick={()=>{onChange(opt);setOpen(false);}} style={{
+                padding:'10px 16px',fontSize:12.5,cursor:'pointer',
+                background:value===opt?'var(--accent-light)':'transparent',
+                color:value===opt?'var(--accent)':'inherit',
+                fontWeight:value===opt?600:400,
+              }}
+              onMouseEnter={e=>{if(value!==opt)e.currentTarget.style.background='var(--surface)';}}
+              onMouseLeave={e=>{if(value!==opt)e.currentTarget.style.background='transparent';}}
+              >{opt}</div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ── main ── */
+function App() {
+  const width = useWindowWidth();
+  const isMobile = width < 768;
+  const isTablet = width >= 768 && width < 1024;
+
+  const [tweaks, setTweaks] = useState(()=>{
+    try { return JSON.parse(localStorage.getItem('vi_tw')||'null') || TWEAK_DEFAULTS; }
+    catch { return TWEAK_DEFAULTS; }
+  });
+  const [showTweaks, setShowTweaks]   = useState(false);
+  const [city,       setCity]         = useState('London');
+  const [cityOpen,   setCityOpen]     = useState(false);
+  const [vibes,      setVibes]        = useState(new Set(['sexy','chic']));
+  const [intents,    setIntents]      = useState(new Set(['date']));
+  const [moments,    setMoments]      = useState(new Set(['late-night']));
+  const [saved,      setSaved]        = useState(new Set([1]));
+  const [sort,       setSort]         = useState('Featured first');
+  const [showMap,    setShowMap]      = useState(false);
+  const [nav,        setNav]          = useState('Discover');
+  const [query,      setQuery]        = useState('');
+  const [focused,    setFocused]      = useState(false);
+  const [cols,       setCols]         = useState({V:false,I:false,M:false});
+  const [showFilters,setShowFilters]  = useState(false);
+
+  useEffect(()=>{
+    const c = ACCENTS[tweaks.accent] || ACCENTS.coral;
+    document.documentElement.style.setProperty('--accent',       c.main);
+    document.documentElement.style.setProperty('--accent-light', c.light);
+    document.documentElement.style.setProperty('--accent-mid',   c.mid);
+    localStorage.setItem('vi_tw', JSON.stringify(tweaks));
+  },[tweaks]);
+
+  useEffect(()=>{
+    const h = (e) => {
+      if (e.data?.type==='__activate_edit_mode')   setShowTweaks(true);
+      if (e.data?.type==='__deactivate_edit_mode') setShowTweaks(false);
+    };
+    window.addEventListener('message', h);
+    window.parent.postMessage({type:'__edit_mode_available'},'*');
+    return ()=>window.removeEventListener('message', h);
+  },[]);
+
+  const allActive = new Set([...vibes,...intents,...moments]);
+  const tog = (setFn,val) => setFn(p=>{const n=new Set(p);n.has(val)?n.delete(val):n.add(val);return n;});
+  const removeFilter = v => { setVibes(p=>{const n=new Set(p);n.delete(v);return n;}); setIntents(p=>{const n=new Set(p);n.delete(v);return n;}); setMoments(p=>{const n=new Set(p);n.delete(v);return n;}); };
+  const clearAll = () => { setVibes(new Set()); setIntents(new Set()); setMoments(new Set()); };
+  const updateTweak = (k,v) => {
+    const next={...tweaks,[k]:v};
+    setTweaks(next);
+    window.parent.postMessage({type:'__edit_mode_set_keys',edits:next},'*');
+  };
+
+  const filtered = PLACES.filter(p=>{
+    const vm=vibes.size===0||p.tags.some(t=>vibes.has(t));
+    const im=intents.size===0||p.tags.some(t=>intents.has(t));
+    const mm=moments.size===0||p.tags.some(t=>moments.has(t));
+    const qm=!query||p.name.toLowerCase().includes(query.toLowerCase())||p.loc.toLowerCase().includes(query.toLowerCase());
+    return (vm||im||mm)&&qm;
+  });
+  const sorted=[...filtered].sort((a,b)=>{
+    if(sort==='Rating')        return b.r-a.r;
+    if(sort==='Most reviewed') return b.n-a.n;
+    if(sort==='Name A–Z')      return a.name.localeCompare(b.name);
+    return(b.curated?1:0)-(a.curated?1:0);
+  });
+
+  const cols2 = isMobile ? '1fr' : isTablet ? 'repeat(2,1fr)' : tweaks.density==='compact' ? 'repeat(auto-fill,minmax(190px,1fr))' : tweaks.density==='airy' ? 'repeat(auto-fill,minmax(290px,1fr))' : 'repeat(auto-fill,minmax(230px,1fr))';
+  const gap   = isMobile ? 14 : tweaks.density==='compact'?14:tweaks.density==='airy'?26:18;
+
+  return (
+    <div style={{minHeight:'100vh',display:'flex',flexDirection:'column',paddingBottom:isMobile?72:0}}>
+
+      {/* ── Header ── */}
+      <header style={{
+        position:'sticky',top:0,zIndex:100,
+        background:'oklch(1 0 0/0.96)',backdropFilter:'blur(14px)',
+        borderBottom:'1px solid var(--border)',
+        padding: isMobile ? '0 16px' : '0 28px',
+        height: isMobile ? 58 : 68,
+        display:'flex',alignItems:'center',gap:isMobile?12:20,
+      }}>
+        <div style={{fontSize:isMobile?16:18,fontWeight:800,letterSpacing:'-0.04em',flexShrink:0}}>
+          Vibe<span style={{color:'var(--accent)'}}>Index</span>
+        </div>
+
+        {/* search */}
+        <div style={{flex:1,maxWidth:isMobile?'none':460,margin:isMobile?'0':'0 auto'}}>
+          <div style={{
+            display:'flex',alignItems:'center',gap:10,
+            padding:'0 14px',height:isMobile?38:42,
+            border:`1.5px solid ${focused?'var(--accent)':'var(--border)'}`,
+            borderRadius:40,
+            background:focused?'white':'var(--surface)',
+            boxShadow:focused?'0 0 0 3px var(--accent-light)':'0 1px 4px oklch(0 0 0/0.05)',
+            transition:'all 0.17s ease',
+          }}>
+            <span style={{color:'var(--accent)',display:'flex',flexShrink:0}}>{Ico.sparkle()}</span>
+            <input
+              value={query} onChange={e=>setQuery(e.target.value)}
+              onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+              placeholder={isMobile?"Search vibes…":"Try 'dim cozy bar'…"}
+              style={{flex:1,border:'none',background:'transparent',fontSize:13,fontFamily:'inherit',color:'oklch(0.25 0.01 50)',outline:'none',minWidth:0}}
+            />
+            {!isMobile && <span style={{color:'var(--dim)',display:'flex',flexShrink:0}}>{Ico.search()}</span>}
+          </div>
+        </div>
+
+        {/* desktop nav */}
+        {!isMobile && (
+          <nav style={{display:'flex',alignItems:'center',gap:4,flexShrink:0}}>
+            {['Discover','Saved','Submit a place'].map(item=>(
+              <button key={item} onClick={()=>setNav(item)} style={{
+                background:'none',border:'none',
+                fontSize:13,fontWeight:nav===item?700:500,
+                color:nav===item?'var(--text)':'var(--muted)',
+                padding:'6px 11px',borderRadius:8,
+                borderBottom:nav===item?'2px solid var(--text)':'2px solid transparent',
+                transition:'all 0.14s',
+              }}>{item}</button>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      <div style={{display:'flex',flex:1}}>
+
+        {/* ── Desktop Sidebar ── */}
+        {!isMobile && (
+          <aside style={{
+            width:isTablet?220:252,flexShrink:0,
+            borderRight:'1px solid var(--border)',
+            padding:'22px 18px',
+            position:'sticky',top:68,height:'calc(100vh - 68px)',
+            overflowY:'auto',background:'white',
+          }}>
+            {/* city */}
+            <div style={{marginBottom:26}}>
+              <div style={{fontSize:9.5,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--muted)',marginBottom:8}}>City</div>
+              <div style={{position:'relative'}}>
+                <button onClick={()=>setCityOpen(!cityOpen)} style={{
+                  width:'100%',display:'flex',alignItems:'center',justifyContent:'space-between',
+                  padding:'10px 13px',border:'1.5px solid var(--border)',
+                  borderRadius:11,background:'var(--surface)',
+                  fontSize:13,fontWeight:600,
+                }}>
+                  <span style={{display:'flex',alignItems:'center',gap:8}}><span style={{fontSize:15}}>🌐</span>{city}</span>
+                  {Ico.chevron()}
+                </button>
+                {cityOpen && (
+                  <>
+                    <div onClick={()=>setCityOpen(false)} style={{position:'fixed',inset:0,zIndex:40}}/>
+                    <div style={{position:'absolute',top:'calc(100% + 5px)',left:0,right:0,background:'white',border:'1px solid var(--border)',borderRadius:11,boxShadow:'0 8px 24px oklch(0 0 0/0.1)',overflow:'hidden',zIndex:50}}>
+                      {CITIES.map(c=>(
+                        <div key={c} onClick={()=>{setCity(c);setCityOpen(false);}} style={{padding:'10px 13px',fontSize:12.5,cursor:'pointer',background:city===c?'var(--accent-light)':'transparent',color:city===c?'var(--accent)':'inherit',fontWeight:city===c?600:400,transition:'background 0.1s'}}
+                        onMouseEnter={e=>{if(city!==c)e.currentTarget.style.background='var(--surface)';}}
+                        onMouseLeave={e=>{if(city!==c)e.currentTarget.style.background='transparent';}}
+                        >{c}</div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <FilterSection title="Vibe"   items={VIBES}   active={vibes}   toggle={v=>tog(setVibes,v)}   collapsed={cols.V} onCollapse={()=>setCols(p=>({...p,V:!p.V}))}/>
+            <FilterSection title="Intent" items={INTENTS} active={intents} toggle={v=>tog(setIntents,v)} collapsed={cols.I} onCollapse={()=>setCols(p=>({...p,I:!p.I}))}/>
+            <FilterSection title="Moment" items={MOMENTS} active={moments} toggle={v=>tog(setMoments,v)} collapsed={cols.M} onCollapse={()=>setCols(p=>({...p,M:!p.M}))}/>
+
+            {allActive.size>0 && (
+              <button onClick={clearAll} style={{background:'none',border:'none',color:'var(--accent)',fontSize:12.5,fontWeight:600,textDecoration:'underline',textUnderlineOffset:2,padding:'2px 0'}}>
+                Clear all filters
+              </button>
+            )}
+          </aside>
+        )}
+
+        {/* ── Main ── */}
+        <main style={{flex:1,padding:isMobile?'16px 16px':'22px 28px',minWidth:0}}>
+
+          {/* mobile: filter bar */}
+          {isMobile && (
+            <div style={{marginBottom:14}}>
+              <div className="hscroll" style={{alignItems:'center'}}>
+                <button onClick={()=>setShowFilters(true)} style={{
+                  display:'flex',alignItems:'center',gap:6,flexShrink:0,
+                  padding:'7px 14px',borderRadius:20,
+                  border:`1.5px solid ${allActive.size>0?'var(--accent)':'var(--border)'}`,
+                  background:allActive.size>0?'var(--accent-light)':'white',
+                  color:allActive.size>0?'var(--accent)':'oklch(0.38 0.01 50)',
+                  fontSize:12.5,fontWeight:600,position:'relative',
+                }}>
+                  {Ico.filter()}
+                  Filters
+                  {allActive.size>0 && (
+                    <span style={{background:'var(--accent)',color:'white',borderRadius:10,padding:'1px 6px',fontSize:9,marginLeft:2}}>{allActive.size}</span>
+                  )}
+                </button>
+                {/* quick vibe chips */}
+                {VIBES.slice(0,6).map(v=>(
+                  <Pill key={v} label={v} active={vibes.has(v)} onClick={()=>tog(setVibes,v)}/>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* results bar */}
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14,gap:10}}>
+            <div style={{fontSize:isMobile?12.5:13.5,color:'oklch(0.32 0.01 50)',minWidth:0}}>
+              <strong style={{fontSize:isMobile?13.5:15,color:'var(--text)'}}>{sorted.length} places</strong>
+              {!isMobile && allActive.size>0 && (
+                <span style={{color:'var(--muted)'}}>{' · '}{[...allActive].map(v=>v[0].toUpperCase()+v.slice(1)).join(' · ')}</span>
+              )}
+            </div>
+            <div style={{display:'flex',gap:8,alignItems:'center',flexShrink:0}}>
+              {!isMobile && (
+                <button onClick={()=>setShowMap(!showMap)} style={{
+                  display:'flex',alignItems:'center',gap:6,
+                  padding:'7px 14px',borderRadius:20,
+                  border:'1.5px solid var(--border)',
+                  background:showMap?'oklch(0.18 0.01 50)':'white',
+                  color:showMap?'white':'oklch(0.32 0.01 50)',
+                  fontSize:12,fontWeight:500,
+                  transition:'all 0.17s',
+                }}>{Ico.map()} {showMap?'Hide map':'Show map'}</button>
+              )}
+              <Dropdown options={SORTS} value={sort} onChange={setSort}/>
+            </div>
+          </div>
+
+          {/* active filter banner (desktop) */}
+          {!isMobile && allActive.size>0 && (
+            <div style={{display:'flex',gap:7,flexWrap:'wrap',alignItems:'center',padding:'11px 14px',background:'var(--accent-light)',borderLeft:'3px solid var(--accent)',borderRadius:10,marginBottom:20}}>
+              <span style={{color:'var(--accent)',display:'flex',alignItems:'center',gap:5,fontSize:12,fontWeight:600}}>
+                {Ico.sparkle()} Showing results for
+              </span>
+              {[...allActive].map(v=>(
+                <button key={v} onClick={()=>removeFilter(v)} style={{display:'flex',alignItems:'center',gap:4,padding:'3px 9px',borderRadius:20,background:'var(--accent)',color:'white',border:'none',fontSize:11,fontWeight:600}}>{v} {Ico.x()}</button>
+              ))}
+              <button onClick={clearAll} style={{marginLeft:'auto',background:'none',border:'none',color:'var(--accent)',fontWeight:600,fontSize:11.5}}>Clear</button>
+            </div>
+          )}
+
+          {/* mobile active chips scroll */}
+          {isMobile && allActive.size>0 && (
+            <div className="hscroll" style={{marginBottom:14,gap:6}}>
+              {[...allActive].map(v=>(
+                <button key={v} onClick={()=>removeFilter(v)} style={{display:'flex',alignItems:'center',gap:4,padding:'5px 11px',borderRadius:20,background:'var(--accent)',color:'white',border:'none',fontSize:11,fontWeight:600,flexShrink:0}}>{v} {Ico.x()}</button>
+              ))}
+            </div>
+          )}
+
+          {/* map strip */}
+          {showMap && !isMobile && (
+            <div style={{height:200,borderRadius:14,marginBottom:20,border:'1.5px solid var(--border)',overflow:'hidden',position:'relative',background:'linear-gradient(135deg,oklch(0.88 0.03 180) 0%,oklch(0.82 0.04 200) 100%)'}}>
+              <svg style={{position:'absolute',inset:0,width:'100%',height:'100%',opacity:0.2}} preserveAspectRatio="none">
+                {[...Array(8)].map((_,i)=><line key={i} x1={`${i*14}%`} y1="0" x2={`${i*14}%`} y2="100%" stroke="oklch(0.5 0.05 180)" strokeWidth="1"/>)}
+                {[...Array(5)].map((_,i)=><line key={i} x1="0" y1={`${i*25}%`} x2="100%" y2={`${i*25}%`} stroke="oklch(0.5 0.05 180)" strokeWidth="1"/>)}
+              </svg>
+              {sorted.map((p,i)=>(
+                <div key={p.id} style={{position:'absolute',left:`${12+(i*13)%72}%`,top:`${18+(i*19)%60}%`,background:'oklch(0.15 0.02 50)',color:'white',fontSize:10,fontWeight:700,padding:'4px 9px',borderRadius:20,boxShadow:'0 2px 8px oklch(0 0 0/0.25)',cursor:'pointer',whiteSpace:'nowrap',zIndex:2,transition:'transform 0.15s'}}
+                onMouseEnter={e=>e.currentTarget.style.transform='scale(1.06)'}
+                onMouseLeave={e=>e.currentTarget.style.transform='scale(1)'}
+                >{p.name}</div>
+              ))}
+              <div style={{position:'absolute',bottom:10,right:12,fontSize:11,color:'oklch(0.4 0.03 180)',fontWeight:500}}>{Ico.map()} {sorted.length} places in {city}</div>
+            </div>
+          )}
+
+          {/* grid */}
+          <div style={{display:'grid',gridTemplateColumns:cols2,gap}}>
+            {sorted.map(p=>(
+              <Card key={p.id} place={p}
+                saved={saved.has(p.id)}
+                onSave={id=>setSaved(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);return n;})}
+                cardStyle={tweaks.cardStyle}
+                isMobile={isMobile}
+              />
+            ))}
+          </div>
+
+          {sorted.length===0 && (
+            <div style={{textAlign:'center',padding:'80px 20px',color:'var(--muted)'}}>
+              <div style={{fontSize:32,marginBottom:12,color:'var(--accent)'}}>✦</div>
+              <div style={{fontSize:15,fontWeight:700,marginBottom:6}}>No places found</div>
+              <div style={{fontSize:13}}>Try adjusting your filters</div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* ── Mobile bottom tab bar ── */}
+      {isMobile && (
+        <nav style={{
+          position:'fixed',bottom:0,left:0,right:0,
+          background:'oklch(1 0 0/0.97)',backdropFilter:'blur(14px)',
+          borderTop:'1px solid var(--border)',
+          display:'flex',zIndex:150,
+          paddingBottom:'env(safe-area-inset-bottom)',
+        }}>
+          {[
+            ['Discover', Ico.compass, 'Discover'],
+            ['Saved',    Ico.bookmark,'Saved'],
+            ['Submit',   Ico.plus,    'Submit a place'],
+          ].map(([label, Icon, navKey])=>(
+            <button key={label} onClick={()=>setNav(navKey)} style={{
+              flex:1,display:'flex',flexDirection:'column',alignItems:'center',
+              gap:4,padding:'10px 0 12px',background:'none',border:'none',
+              color:nav===navKey?'var(--accent)':'var(--muted)',
+              fontSize:10,fontWeight:nav===navKey?700:400,
+              transition:'color 0.14s',
+            }}>
+              <Icon/>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* ── Mobile filter sheet ── */}
+      {showFilters && isMobile && (
+        <FilterSheet
+          onClose={()=>setShowFilters(false)}
+          vibes={vibes} intents={intents} moments={moments}
+          setVibes={setVibes} setIntents={setIntents} setMoments={setMoments}
+          clearAll={clearAll} allActive={allActive}
+        />
+      )}
+
+      {/* ── Tweaks panel ── */}
+      {showTweaks && (
+        <div style={{
+          position:'fixed',bottom:isMobile?80:24,right:isMobile?12:24,
+          width:isMobile?'calc(100% - 24px)':272,
+          background:'white',borderRadius:16,
+          boxShadow:'0 8px 40px oklch(0 0 0/0.16)',
+          border:'1px solid var(--border)',zIndex:1000,
+          padding:20,
+        }}>
+          <div style={{fontSize:10,fontWeight:700,letterSpacing:'0.1em',textTransform:'uppercase',color:'var(--muted)',marginBottom:16}}>Tweaks</div>
+
+          <div style={{marginBottom:16}}>
+            <div style={{fontSize:12,fontWeight:600,marginBottom:9}}>Card style</div>
+            <div style={{display:'flex',gap:7}}>
+              {[['photo','Photo · info below'],['overlay','Dark overlay']].map(([val,lbl])=>(
+                <button key={val} onClick={()=>updateTweak('cardStyle',val)} style={{
+                  flex:1,padding:'8px 6px',borderRadius:9,
+                  border:`1.5px solid ${tweaks.cardStyle===val?'var(--accent)':'var(--border)'}`,
+                  background:tweaks.cardStyle===val?'var(--accent-light)':'white',
+                  color:tweaks.cardStyle===val?'var(--accent)':'oklch(0.42 0.01 50)',
+                  fontSize:11,fontWeight:500,lineHeight:1.3,
+                }}>{lbl}</button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{marginBottom:16}}>
+            <div style={{fontSize:12,fontWeight:600,marginBottom:9}}>Accent</div>
+            <div style={{display:'flex',gap:9}}>
+              {Object.entries(ACCENTS).map(([k,c])=>(
+                <button key={k} onClick={()=>updateTweak('accent',k)} title={k} style={{
+                  width:28,height:28,borderRadius:'50%',border:'none',cursor:'pointer',
+                  background:c.main,
+                  outline:tweaks.accent===k?'2.5px solid oklch(0.6 0.01 50)':'none',
+                  outlineOffset:2,
+                }}/>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div style={{fontSize:12,fontWeight:600,marginBottom:9}}>Density</div>
+            <div style={{display:'flex',gap:6}}>
+              {['compact','comfortable','airy'].map(v=>(
+                <button key={v} onClick={()=>updateTweak('density',v)} style={{
+                  flex:1,padding:'7px 4px',borderRadius:9,
+                  border:`1.5px solid ${tweaks.density===v?'var(--accent)':'var(--border)'}`,
+                  background:tweaks.density===v?'var(--accent-light)':'white',
+                  color:tweaks.density===v?'var(--accent)':'oklch(0.42 0.01 50)',
+                  fontSize:11,fontWeight:500,textTransform:'capitalize',
+                }}>{v}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 'use client'
 
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -15,71 +16,36 @@ export default function TopNav() {
   const pathname = usePathname()
 
   return (
-    <nav
-      className="hidden lg:block sticky top-0 z-[100]"
-      style={{
-        height: 'var(--header-h)',
-        background: 'oklch(1 0 0 / 0.92)',
-        backdropFilter: 'blur(14px)',
-        WebkitBackdropFilter: 'blur(14px)',
-        borderBottom: '1px solid var(--border)',
-      }}
-    >
-      <div
-        className="flex items-center h-full w-full px-7"
-        style={{ gap: 20 }}
-      >
-        {/* Logo — left */}
-        <Link
-          href="/"
-          className="flex-shrink-0"
-          style={{
-            fontFamily: 'var(--font-jakarta)',
-            fontWeight: 800,
-            fontSize: 18,
-            letterSpacing: '-0.04em',
-            lineHeight: 1,
-            textDecoration: 'none',
-          }}
-        >
-          <span style={{ color: 'var(--text)' }}>Vibe</span>
-          <span style={{ color: 'var(--accent)' }}>Index</span>
+    <nav aria-label="Main" className="sticky top-0 z-[60] hidden h-[var(--header-h)] border-b border-border bg-white lg:block">
+      <div className="flex h-full items-center gap-8 px-8">
+        <Link href="/" className="shrink-0 font-display text-[26px] font-semibold leading-none tracking-tight">
+          Vibe Index
         </Link>
 
-        {/* Search pill — center (functional) */}
-        <div style={{ flex: 1, maxWidth: 460, margin: '0 auto' }}>
-          <TopNavSearch />
+        <div className="mx-auto w-full max-w-[480px]">
+          <Suspense fallback={<div className="h-11 rounded-full bg-design-surface" />}>
+            <TopNavSearch />
+          </Suspense>
         </div>
 
-        {/* Nav links — right */}
-        <nav className="flex items-center flex-shrink-0" style={{ gap: 4 }}>
+        <div className="flex shrink-0 items-center gap-6">
           {links.map(({ href, label }) => {
             const isActive = pathname === href
             return (
               <Link
                 key={href}
                 href={href}
+                aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'whitespace-nowrap transition-colors',
-                  isActive
-                    ? 'text-foreground'
-                    : 'hover:text-foreground'
+                  'border-b-2 py-2 text-[15px] font-medium transition-colors',
+                  isActive ? 'border-accent text-foreground' : 'border-transparent text-warm-gray-mid hover:text-foreground'
                 )}
-                style={{
-                  fontSize: 13,
-                  fontWeight: isActive ? 700 : 500,
-                  color: isActive ? 'var(--text)' : 'var(--muted)',
-                  textDecoration: 'none',
-                  padding: '6px 11px',
-                  borderRadius: 8,
-                  borderBottom: isActive ? '2px solid var(--text)' : '2px solid transparent',
-                }}
               >
                 {label}
               </Link>
             )
           })}
-        </nav>
+        </div>
       </div>
     </nav>
   )

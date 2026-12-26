@@ -1,23 +1,37 @@
 interface InterpretationStripProps {
+  query: string
   interpretedAs: string | null
   resultCount: number
+  isSearching: boolean
+  failed: boolean
   onClear: () => void
 }
 
-export default function InterpretationStrip({ interpretedAs, resultCount, onClear }: InterpretationStripProps) {
-  if (!interpretedAs) return null
-
+export default function InterpretationStrip({ query, interpretedAs, resultCount, isSearching, failed, onClear }: InterpretationStripProps) {
   return (
-    <div className="mx-4 my-2 flex items-center justify-between rounded-xl border-l-2 border-accent bg-accent/[0.06] px-4 py-3" aria-live="polite">
-      <p className="text-sm font-medium text-accent">
-        ✦ {interpretedAs}
-        <span className="ml-2 inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-white">
-          {resultCount}
-        </span>
-      </p>
+    <div aria-live="polite" className="flex items-end justify-between gap-6 pb-5 pt-4 lg:pb-7 lg:pt-9">
+      <div className="min-w-0">
+        <h2 className="break-words font-display text-[32px] font-medium italic leading-[1.1] tracking-[-0.015em] lg:text-[46px]">
+          “{query}”
+        </h2>
+        <p className="mt-2.5 text-[15px] text-warm-gray-mid">
+          <span aria-hidden="true" className="mr-1.5 text-accent">✦</span>
+          {isSearching ? (
+            'Finding your vibe…'
+          ) : failed ? (
+            'No results loaded'
+          ) : (
+            <>
+              <span className="font-semibold text-foreground">{resultCount} {resultCount === 1 ? 'place' : 'places'}</span>
+              {interpretedAs && <> for {interpretedAs.toLowerCase()}</>}
+            </>
+          )}
+        </p>
+      </div>
       <button
+        type="button"
         onClick={onClear}
-        className="ml-4 shrink-0 text-xs text-accent/70 underline underline-offset-2 transition-colors hover:text-accent"
+        className="min-h-11 shrink-0 text-[15px] font-medium text-accent-ink underline underline-offset-4 hover:text-foreground"
       >
         Clear
       </button>

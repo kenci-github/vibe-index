@@ -1,249 +1,98 @@
 'use client'
 
-import { useState } from 'react'
-import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet'
+import { SlidersHorizontal } from 'lucide-react'
+import { Sheet, SheetContent, SheetTrigger, SheetClose, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import FilterPill from '@/components/ui/FilterPill'
-import { TASTE_TAGS, INTENT_TAGS, MOMENT_TAGS } from '@/lib/constants/tags'
-import type { ActiveFilters, TasteTag, IntentTag, MomentTag } from '@/types'
+import { TASTE_TAGS, INTENT_TAGS, MOMENT_TAGS, tagLabel } from '@/lib/constants/tags'
+import { clearedFilters, countTags, toggleTag } from '@/lib/filters'
+import { cn } from '@/lib/utils'
+import type { ActiveFilters } from '@/types'
 
-interface FilterSheetProps {
+interface TagSectionsProps {
   activeTags: ActiveFilters
   onChange: (filters: ActiveFilters) => void
-  /** When true, renders as an expanded inline panel (sidebar). Default: button + sheet. */
-  inline?: boolean
 }
 
-function totalActive(filters: ActiveFilters): number {
-  return filters.tasteTags.length + filters.intentTags.length + filters.momentTags.length
-}
-
-function InlineFilters({ activeTags, onChange }: { activeTags: ActiveFilters; onChange: (f: ActiveFilters) => void }) {
-  function toggle(tag: string, type: 'taste' | 'intent' | 'moment') {
-    const next = { ...activeTags }
-    if (type === 'taste') {
-      next.tasteTags = next.tasteTags.includes(tag as TasteTag)
-        ? next.tasteTags.filter(t => t !== tag)
-        : [...next.tasteTags, tag as TasteTag]
-    } else if (type === 'intent') {
-      next.intentTags = next.intentTags.includes(tag as IntentTag)
-        ? next.intentTags.filter(t => t !== tag)
-        : [...next.intentTags, tag as IntentTag]
-    } else {
-      next.momentTags = next.momentTags.includes(tag as MomentTag)
-        ? next.momentTags.filter(t => t !== tag)
-        : [...next.momentTags, tag as MomentTag]
-    }
-    onChange(next)
-  }
+/** Vibe / Intent / Moment pills, shared by the desktop sidebar and the mobile sheet. */
+export function TagSections({ activeTags, onChange }: TagSectionsProps) {
+  const sections = [
+    { label: 'Vibe', type: 'taste', tags: TASTE_TAGS, selected: activeTags.tasteTags },
+    { label: 'Intent', type: 'intent', tags: INTENT_TAGS, selected: activeTags.intentTags },
+    { label: 'Moment', type: 'moment', tags: MOMENT_TAGS, selected: activeTags.momentTags },
+  ] as const
 
   return (
-    <div className="w-full space-y-4">
-      {/* Vibe */}
-      <div>
-        <p style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', padding: '14px 0 8px' }}>
-          Vibe
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {TASTE_TAGS.map(tag => (
-            <FilterPill
-              key={tag}
-              label={tag}
-              active={activeTags.tasteTags.includes(tag as TasteTag)}
-              onClick={() => toggle(tag, 'taste')}
-            />
-          ))}
+    <div className="space-y-7">
+      {sections.map(({ label, type, tags, selected }) => (
+        <div key={type} role="group" aria-label={label}>
+          <h3 className="mb-2.5 text-sm font-semibold">{label}</h3>
+          <div className="flex flex-wrap gap-2 lg:gap-1.5">
+            {tags.map((tag) => (
+              <FilterPill
+                key={tag}
+                label={tagLabel(tag)}
+                active={(selected as readonly string[]).includes(tag)}
+                onClick={() => onChange(toggleTag(activeTags, type, tag))}
+              />
+            ))}
+          </div>
         </div>
-      </div>
-
-      {/* Intent */}
-      <div>
-        <p style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', padding: '14px 0 8px' }}>
-          Intent
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {INTENT_TAGS.map(tag => (
-            <FilterPill
-              key={tag}
-              label={tag.replace(/-/g, ' ')}
-              active={activeTags.intentTags.includes(tag as IntentTag)}
-              onClick={() => toggle(tag, 'intent')}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* Moment */}
-      <div>
-        <p style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', padding: '14px 0 8px' }}>
-          Moment
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {MOMENT_TAGS.map(tag => (
-            <FilterPill
-              key={tag}
-              label={tag.replace(/-/g, ' ')}
-              active={activeTags.momentTags.includes(tag as MomentTag)}
-              onClick={() => toggle(tag, 'moment')}
-            />
-          ))}
-        </div>
-      </div>
+      ))}
     </div>
   )
 }
 
-export default function FilterSheet({ activeTags, onChange, inline = false }: FilterSheetProps) {
-  const count = totalActive(activeTags)
-  const [open, setOpen] = useState(false)
+interface FilterSheetProps extends TagSectionsProps {
+  /** null while the count is loading */
+  resultCount: number | null
+}
 
-  function handleClearAll() {
-    onChange({ ...activeTags, tasteTags: [], intentTags: [], momentTags: [] })
-  }
-
-  if (inline) {
-    return (
-      <div className="w-full">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-warm-gray-mid">
-          Filters
-        </p>
-        <InlineFilters activeTags={activeTags} onChange={onChange} />
-      </div>
-    )
-  }
+export default function FilterSheet({ activeTags, onChange, resultCount }: FilterSheetProps) {
+  const count = countTags(activeTags)
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet>
       <SheetTrigger asChild>
         <button
-          className="flex shrink-0 items-center gap-1.5 rounded-full border transition-all"
-          style={{
-            padding: '7px 14px',
-            fontSize: '13px',
-            fontWeight: 500,
-            border: count > 0 ? '1.5px solid var(--accent)' : '1.5px solid var(--border)',
-            background: count > 0 ? 'var(--accent-light)' : 'transparent',
-            color: count > 0 ? 'var(--accent)' : 'var(--text)',
-            cursor: 'pointer',
-          }}
-        >
-          {/* Filter lines SVG */}
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="4" y1="6" x2="20" y2="6"/>
-            <line x1="8" y1="12" x2="16" y2="12"/>
-            <line x1="11" y1="18" x2="13" y2="18"/>
-          </svg>
-          Filters
-          {count > 0 && (
-            <span
-              style={{
-                background: 'var(--accent)',
-                color: 'white',
-                borderRadius: '10px',
-                padding: '1px 5px',
-                fontSize: '9px',
-                fontWeight: 700,
-                lineHeight: '1.4',
-              }}
-            >
-              {count}
-            </span>
+          type="button"
+          className={cn(
+            'flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors',
+            count > 0 ? 'border-accent bg-accent/10 text-accent-ink' : 'border-border bg-white'
           )}
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+          Filters
+          {count > 0 && <span className="tabular-nums">({count})</span>}
         </button>
       </SheetTrigger>
 
-      <SheetContent
-        side="bottom"
-        className="filter-sheet-content p-0"
-        style={{
-          borderRadius: '20px 20px 0 0',
-          background: 'white',
-          boxShadow: 'var(--shadow-sheet)',
-          border: 'none',
-          maxHeight: '85vh',
-          overflowY: 'auto',
-        }}
-      >
-        {/* Drag handle */}
-        <div
-          style={{
-            width: '36px',
-            height: '4px',
-            background: 'var(--border)',
-            borderRadius: '2px',
-            margin: '12px auto 0',
-          }}
-        />
-
-        {/* Header */}
-        <div
-          className="flex items-center justify-between"
-          style={{ padding: '16px 20px 12px' }}
-        >
-          <p style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)' }}>Filters</p>
-          <div className="flex items-center gap-3">
-            {count > 0 && (
-              <button
-                onClick={handleClearAll}
-                style={{
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  color: 'var(--accent)',
-                  textDecoration: 'underline',
-                  cursor: 'pointer',
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                }}
-              >
-                Clear all
-              </button>
-            )}
-            <SheetClose asChild>
-              <button
-                style={{
-                  color: 'var(--muted)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '2px',
-                }}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="18" y1="6" x2="6" y2="18"/>
-                  <line x1="6" y1="6" x2="18" y2="18"/>
-                </svg>
-              </button>
-            </SheetClose>
-          </div>
-        </div>
-
-        {/* Filter sections */}
-        <div style={{ padding: '0 20px' }}>
-          <InlineFilters activeTags={activeTags} onChange={onChange} />
-        </div>
-
-        {/* CTA button */}
-        <div style={{ padding: '16px 20px 20px' }}>
-          <SheetClose asChild>
+      <SheetContent side="bottom" className="filter-sheet-content flex max-h-[85dvh] flex-col rounded-t-[20px] border-0 p-0">
+        <div className="flex items-center gap-4 px-5 pb-3 pt-5">
+          <SheetTitle className="font-display text-2xl font-semibold">Filters</SheetTitle>
+          {count > 0 && (
             <button
-              style={{
-                width: '100%',
-                background: 'var(--accent)',
-                color: 'white',
-                fontWeight: 700,
-                borderRadius: '14px',
-                height: '50px',
-                border: 'none',
-                fontSize: '15px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+              type="button"
+              onClick={() => onChange(clearedFilters(activeTags))}
+              className="min-h-9 text-sm font-medium text-accent-ink underline underline-offset-4"
             >
-              {count > 0 ? `Show places` : 'Show results'}
+              Clear all
+            </button>
+          )}
+        </div>
+        <SheetDescription className="sr-only">Places must match every tag you pick.</SheetDescription>
+
+        <div className="overflow-y-auto px-5 pb-6">
+          <TagSections activeTags={activeTags} onChange={onChange} />
+        </div>
+
+        <div className="border-t border-border px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-4">
+          <SheetClose asChild>
+            <button type="button" className="min-h-[52px] w-full rounded-full bg-accent-ink text-base font-semibold text-white">
+              {resultCount === null
+                ? 'Show places'
+                : resultCount === 0
+                  ? 'No places match'
+                  : `Show ${resultCount} ${resultCount === 1 ? 'place' : 'places'}`}
             </button>
           </SheetClose>
         </div>

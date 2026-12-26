@@ -16,37 +16,37 @@ export default function BookingCTA({ bookingUrl, ctaType, placeName }: BookingCT
     whatsapp: {
       href: `https://wa.me/${bookingUrl}?text=Hi%2C+I+found+${encodeURIComponent(placeName)}+on+Vibe+Index`,
       label: 'Message on WhatsApp',
-      icon: <MessageCircle className="h-5 w-5" />,
+      icon: <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />,
       external: true,
     },
     opentable: {
       href: bookingUrl,
       label: 'Reserve on OpenTable',
-      icon: <CalendarCheck className="h-5 w-5" />,
+      icon: <CalendarCheck className="h-[18px] w-[18px]" aria-hidden="true" />,
       external: true,
     },
     fresha: {
       href: bookingUrl,
       label: 'Book on Fresha',
-      icon: <Scissors className="h-5 w-5" />,
+      icon: <Scissors className="h-[18px] w-[18px]" aria-hidden="true" />,
       external: true,
     },
     website: {
       href: bookingUrl,
-      label: 'Visit Website',
-      icon: <ExternalLink className="h-5 w-5" />,
+      label: 'Visit website',
+      icon: <ExternalLink className="h-[18px] w-[18px]" aria-hidden="true" />,
       external: true,
     },
     phone: {
       href: `tel:${bookingUrl}`,
-      label: 'Call to Book',
-      icon: <Phone className="h-5 w-5" />,
+      label: 'Call to book',
+      icon: <Phone className="h-[18px] w-[18px]" aria-hidden="true" />,
       external: false,
     },
     instagram: {
       href: `https://instagram.com/${bookingUrl}`,
       label: 'DM on Instagram',
-      icon: <Instagram className="h-5 w-5" />,
+      icon: <Instagram className="h-[18px] w-[18px]" aria-hidden="true" />,
       external: true,
     },
   }
@@ -59,7 +59,7 @@ export default function BookingCTA({ bookingUrl, ctaType, placeName }: BookingCT
       href={config.href}
       {...(config.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       onClick={() => logEvent({ event_type: 'booking_cta_tapped', cta_type: ctaType })}
-      className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-4 text-[15px] font-semibold tracking-tight text-white transition active:scale-95"
+      className="inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full bg-accent-ink px-7 text-base font-semibold text-white transition-colors hover:bg-foreground"
     >
       {config.icon}
       {config.label}

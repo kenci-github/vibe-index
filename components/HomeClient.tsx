@@ -1,625 +1,293 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Compass, Heart, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Heart } from 'lucide-react'
 import Link from 'next/link'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import VibeSearch from '@/components/filters/VibeSearch'
 import CategoryChips from '@/components/filters/CategoryChips'
-import FilterSheet from '@/components/filters/FilterSheet'
-import FilterPill from '@/components/ui/FilterPill'
+import FilterSheet, { TagSections } from '@/components/filters/FilterSheet'
 import InterpretationStrip from '@/components/filters/InterpretationStrip'
-import PlaceCard from '@/components/places/PlaceCard'
-import ActiveFilterBanner from '@/components/places/ActiveFilterBanner'
-import MapStrip from '@/components/places/MapStrip'
-import { TASTE_TAGS, INTENT_TAGS, MOMENT_TAGS } from '@/lib/constants/tags'
-import SkeletonCard from '@/components/places/SkeletonCard'
+import MoodSentence from '@/components/filters/MoodSentence'
+import ActiveTags from '@/components/filters/ActiveTags'
 import CitySelector from '@/components/filters/CitySelector'
 import CityHero from '@/components/filters/CityHero'
-import { getPlaces } from '@/lib/db/supabase'
-import { CITY_STORAGE_KEY } from '@/lib/storage/bookmarks'
+import PlaceGrid from '@/components/places/PlaceGrid'
+import FeedMessage from '@/components/places/FeedMessage'
+import { rememberReturnUrl } from '@/components/actions/BackLink'
+import { getPlaces, type PlacesPage } from '@/lib/db/supabase'
+import { saveCityId, useSavedCityId } from '@/lib/storage/bookmarks'
+import { PAGE_SIZE, clearedFilters, countTags, filtersHref, parseFilters } from '@/lib/filters'
 import { logEvent } from '@/lib/analytics/events'
-import { cn } from '@/lib/utils'
-import type { Place, ActiveFilters, City, Country, TasteTag, IntentTag, MomentTag, CategoryFilter } from '@/types'
+import type { Place, ActiveFilters, City, Country } from '@/types'
 import type { ParsedQuery } from '@/lib/search/keywords'
 
-function getMatchedTags(place: Place, extracted: ParsedQuery | null): string[] {
-  if (!extracted) return []
-  return [
-    ...(place.taste_tags ?? []).filter(t => (extracted.taste_tags as string[]).includes(t)),
-    ...(place.intent_tags ?? []).filter(t => (extracted.intent_tags as string[]).includes(t)),
-    ...(place.moment_tags ?? []).filter(t => (extracted.moment_tags as string[]).includes(t)),
-  ]
+interface HomeClientProps {
+  cities: (City & { country: Country })[]
+  /** First page for `initialHref`, across all cities. */
+  initial: PlacesPage
+  /** Filters `initial` answers. Browser Back can restore it under a URL with other filters. */
+  initialHref: string
 }
 
-const PAGE_SIZE = 20
+type SearchState = {
+  key: string
+  results: Place[]
+  interpretedAs: string | null
+  extracted: ParsedQuery | null
+  failed: boolean
+}
 
-export default function HomeClient() {
-  const [cities, setCities] = useState<(City & { country: Country })[]>([])
-  const router = useRouter()
+// history.replaceState keeps useSearchParams in sync without a server round trip
+function setUrl(href: string) {
+  window.history.replaceState(null, '', href)
+}
+
+export default function HomeClient({ cities, initial, initialHref }: HomeClientProps) {
   const searchParams = useSearchParams()
+  const savedCityId = useSavedCityId()
+  const selectedCity = cities.find((c) => c.id === savedCityId) ?? null
+  const cityId = selectedCity?.id ?? null
 
-  // Browse state
-  const [cityId, setCityId] = useState<string | null>(null)
-  const [allPlaces, setAllPlaces] = useState<Place[]>([])
-  const [offset, setOffset] = useState(0)
-  const [hasMore, setHasMore] = useState(true)
+  const filters = parseFilters(searchParams, cityId)
+  const feedKey = `${cityId ?? ''}|${filtersHref(filters)}`
+
+  // Each result remembers the request it answers, so "loading" is simply a key mismatch
+  // and a slow response for old filters can never overwrite newer ones.
+  const [feed, setFeed] = useState(() => ({ key: `|${initialHref}`, ...initial }))
+  const [attempt, setAttempt] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
-  const mountedRef = useRef(false)
+  const [moreFailed, setMoreFailed] = useState(false)
+  const isLoading = feed.key !== feedKey
 
-  // Search state
-  const [searchQuery, setSearchQuery] = useState('')
-  const [isSearchMode, setIsSearchMode] = useState(false)
-  const [searchResults, setSearchResults] = useState<Place[] | null>(null)
-  const [interpretedAs, setInterpretedAs] = useState<string | null>(null)
-  const [extractedQuery, setExtractedQuery] = useState<ParsedQuery | null>(null)
-  const [isSearching, setIsSearching] = useState(false)
+  const query = (searchParams.get('q') ?? '').trim().slice(0, 200)
+  const isSearchMode = query.length >= 2
+  const searchKey = `${cityId ?? ''}|${query}`
+  const [search, setSearch] = useState<SearchState | null>(null)
+  const isSearching = isSearchMode && search?.key !== searchKey
 
-  // Map toggle state
-  const [showMap, setShowMap] = useState(false)
-
-  // Stable string primitives for deps (avoids new array identity on every render)
-  const tasteStr = searchParams.get('taste') ?? ''
-  const intentStr = searchParams.get('intent') ?? ''
-  const momentStr = searchParams.get('moment') ?? ''
-  const categoryParam = (searchParams.get('category') ?? 'all') as CategoryFilter
-
-  const activeFilters = useMemo<ActiveFilters>(() => ({
-    cityId,
-    category: categoryParam,
-    tasteTags: tasteStr.split(',').filter(Boolean) as TasteTag[],
-    intentTags: intentStr.split(',').filter(Boolean) as IntentTag[],
-    momentTags: momentStr.split(',').filter(Boolean) as MomentTag[],
-  }), [cityId, categoryParam, tasteStr, intentStr, momentStr])
-
-  // Mount: parallel cities + places fetches
+  const feedStale = isLoading || attempt > 0
   useEffect(() => {
-    const saved = localStorage.getItem(CITY_STORAGE_KEY)
-    const initialCityId = saved ?? null
-    if (saved) setCityId(saved)
-
-    fetch('/api/cities').then(r => r.json()).then(setCities).catch(() => {})
-
+    if (!feedStale) return
     let cancelled = false
-    const initialFilters: ActiveFilters = {
-      cityId: initialCityId,
-      category: categoryParam,
-      tasteTags: tasteStr.split(',').filter(Boolean) as TasteTag[],
-      intentTags: intentStr.split(',').filter(Boolean) as IntentTag[],
-      momentTags: momentStr.split(',').filter(Boolean) as MomentTag[],
-    }
-    getPlaces(initialFilters, 0, PAGE_SIZE).then((data) => {
-      if (!cancelled) {
-        setAllPlaces(data)
-        if (data.length < PAGE_SIZE) setHasMore(false)
-        setIsLoading(false)
-        mountedRef.current = true
-      }
+    getPlaces(filters, 0, PAGE_SIZE).then((page) => {
+      if (cancelled) return
+      setFeed({ key: feedKey, ...page })
+      setMoreFailed(false)
+      setAttempt(0)
     })
     return () => { cancelled = true }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    // feedKey stands in for `filters`, which is a new object on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedKey, feedStale, attempt])
 
-  // Re-fetch on filter changes after mount
   useEffect(() => {
-    if (!mountedRef.current) return
-    let cancelled = false
-    setIsLoading(true)
-    setOffset(0)
-    setHasMore(true)
-    getPlaces(activeFilters, 0, PAGE_SIZE).then((data) => {
-      if (!cancelled) {
-        setAllPlaces(data)
-        if (data.length < PAGE_SIZE) setHasMore(false)
-        setIsLoading(false)
-      }
+    if (!isSearching) return
+    const controller = new AbortController()
+    logEvent({ event_type: 'search_submitted', search_query: query, city_id: cityId ?? undefined })
+    fetch('/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, city_id: cityId }),
+      signal: controller.signal,
     })
-    return () => { cancelled = true }
-  }, [cityId, categoryParam, tasteStr, intentStr, momentStr]) // eslint-disable-line react-hooks/exhaustive-deps
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Search failed: ${res.status}`)
+        const data = await res.json()
+        setSearch({
+          key: searchKey,
+          results: data.results ?? [],
+          interpretedAs: data.interpreted_as || null,
+          extracted: data.extracted ?? null,
+          failed: false,
+        })
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setSearch({ key: searchKey, results: [], interpretedAs: null, extracted: null, failed: true })
+      })
+    return () => controller.abort()
+  }, [isSearching, searchKey, query, cityId])
+
+  // Lets the place page's Back link return to this exact view
+  useEffect(() => {
+    const qs = searchParams.toString()
+    rememberReturnUrl(qs ? `/?${qs}` : '/')
+  }, [searchParams])
 
   async function loadMore() {
     setLoadingMore(true)
-    const nextOffset = offset + PAGE_SIZE
-    const data = await getPlaces(activeFilters, nextOffset, PAGE_SIZE)
-    setAllPlaces((prev) => {
-      const ids = new Set(prev.map((p) => p.id))
-      return [...prev, ...data.filter((p) => !ids.has(p.id))]
-    })
-    if (data.length < PAGE_SIZE) setHasMore(false)
-    setOffset(nextOffset)
+    const page = await getPlaces(filters, feed.places.length, PAGE_SIZE)
     setLoadingMore(false)
+    setMoreFailed(page.failed)
+    if (page.failed) return
+    setFeed((prev) => {
+      if (prev.key !== feedKey) return prev
+      const seen = new Set(prev.places.map((p) => p.id))
+      return { ...prev, places: [...prev.places, ...page.places.filter((p) => !seen.has(p.id))], total: page.total }
+    })
   }
 
-  function handleCitySelect(id: string | null) {
-    if (id) localStorage.setItem(CITY_STORAGE_KEY, id)
-    else localStorage.removeItem(CITY_STORAGE_KEY)
-    setCityId(id)
-    clearSearch()
-    router.replace('/', { scroll: false })
-  }
-
-  function handleTagChange(filters: ActiveFilters) {
-    const params = new URLSearchParams(searchParams.toString())
-    if (filters.tasteTags.length) params.set('taste', filters.tasteTags.join(','))
-    else params.delete('taste')
-    if (filters.intentTags.length) params.set('intent', filters.intentTags.join(','))
-    else params.delete('intent')
-    if (filters.momentTags.length) params.set('moment', filters.momentTags.join(','))
-    else params.delete('moment')
-    router.replace('?' + params.toString(), { scroll: false })
-  }
-
-  async function runSearch(query: string) {
-    if (!query.trim() || query.trim().length < 2) return
-    setIsSearching(true)
-    logEvent({ event_type: 'search_submitted', search_query: query.trim(), city_id: cityId ?? undefined })
-    try {
-      const res = await fetch('/api/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: query.trim(), city_id: cityId }),
+  // Changing a filter while searching leaves the search: the two don't combine
+  function applyFilters(next: ActiveFilters) {
+    if (countTags(next) > 0) {
+      logEvent({
+        event_type: 'tag_applied',
+        city_id: cityId ?? undefined,
+        taste_tags: next.tasteTags,
+        intent_tags: next.intentTags,
+        moment_tags: next.momentTags,
       })
-      const data = await res.json()
-      setSearchResults(data.results ?? [])
-      setInterpretedAs(data.interpreted_as ?? null)
-      setExtractedQuery(data.extracted ?? null)
-      setIsSearchMode(true)
-    } catch {
-      // silent fail — browse mode stays intact
-    } finally {
-      setIsSearching(false)
     }
+    setUrl(filtersHref(next))
   }
 
-  function clearSearch() {
-    setSearchQuery('')
-    setIsSearchMode(false)
-    setSearchResults(null)
-    setInterpretedAs(null)
-    setExtractedQuery(null)
-  }
+  const runSearch = (q: string) => setUrl(`/?q=${encodeURIComponent(q)}`)
+  const clearSearch = () => setUrl('/')
+  const clearFilters = () => applyFilters(clearedFilters(filters))
 
-  // Listen for search events dispatched by TopNavSearch (desktop header)
-  useEffect(() => {
-    function onVibeSearch(e: Event) {
-      const q = (e as CustomEvent<{ query: string }>).detail.query
-      setSearchQuery(q)
-      runSearch(q)
-    }
-    function onVibeSearchClear() {
-      clearSearch()
-    }
-    window.addEventListener('vibe-search', onVibeSearch)
-    window.addEventListener('vibe-search-clear', onVibeSearchClear)
-    return () => {
-      window.removeEventListener('vibe-search', onVibeSearch)
-      window.removeEventListener('vibe-search-clear', onVibeSearchClear)
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  function toggleSidebarTag(tag: string, type: 'taste' | 'intent' | 'moment') {
-    const next = { ...activeFilters }
-    if (type === 'taste') {
-      next.tasteTags = next.tasteTags.includes(tag as TasteTag)
-        ? next.tasteTags.filter(t => t !== (tag as TasteTag))
-        : [...next.tasteTags, tag as TasteTag]
-    } else if (type === 'intent') {
-      next.intentTags = next.intentTags.includes(tag as IntentTag)
-        ? next.intentTags.filter(t => t !== (tag as IntentTag))
-        : [...next.intentTags, tag as IntentTag]
-    } else {
-      next.momentTags = next.momentTags.includes(tag as MomentTag)
-        ? next.momentTags.filter(t => t !== (tag as MomentTag))
-        : [...next.momentTags, tag as MomentTag]
-    }
-    handleTagChange(next)
-  }
-
-  function handleRemoveTag(category: 'taste_tags' | 'intent_tags' | 'moment_tags', tag: string) {
-    const next = { ...activeFilters }
-    if (category === 'taste_tags') next.tasteTags = next.tasteTags.filter(t => t !== tag as TasteTag)
-    else if (category === 'intent_tags') next.intentTags = next.intentTags.filter(t => t !== tag as IntentTag)
-    else next.momentTags = next.momentTags.filter(t => t !== tag as MomentTag)
-    handleTagChange(next)
-  }
-
-  function handleClearAllFilters() {
-    handleTagChange({ ...activeFilters, category: 'all', tasteTags: [], intentTags: [], momentTags: [] })
-  }
-
-  const hasActiveTagFilters =
-    activeFilters.tasteTags.length > 0 ||
-    activeFilters.intentTags.length > 0 ||
-    activeFilters.momentTags.length > 0
-
-  const activeFilterCount =
-    (activeFilters.tasteTags?.length || 0) +
-    (activeFilters.intentTags?.length || 0) +
-    (activeFilters.momentTags?.length || 0)
-
-  const allActiveTags = [
-    ...activeFilters.tasteTags,
-    ...activeFilters.intentTags,
-    ...activeFilters.momentTags,
-  ]
-
-  const selectedCity = cities.find((c) => c.id === cityId)
-  const locationLabel = selectedCity ? `in ${selectedCity.name}` : 'worldwide'
+  const hasFilters = countTags(filters) > 0 || filters.category !== 'all'
+  const remaining = feed.total - feed.places.length
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="min-h-screen">
+      <h1 className="sr-only max-lg:hidden">Discover places by feel</h1>
 
-      {/* ── Mobile sticky bar (hidden lg+) ── */}
-      <div className="sticky top-0 z-40 bg-background/95 backdrop-blur-sm lg:hidden">
-        <header className="flex items-center justify-between px-4 pt-safe pt-4 pb-2">
-          <div>
-            <h1 className="font-display text-[26px] font-semibold tracking-tight text-foreground">
-              Vibe Index
-            </h1>
-            <p className="text-[11px] font-light text-warm-gray-mid">Find places by feel</p>
-          </div>
+      <header className="flex items-center justify-between gap-3 px-4 pb-1 pt-[max(env(safe-area-inset-top),14px)] lg:hidden">
+        <div className="min-w-0">
+          <h1 className="font-display text-[28px] font-semibold leading-none tracking-tight">Vibe Index</h1>
+          <p className="mt-1 text-[13px] leading-none text-warm-gray-mid">Find places by feel</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <CitySelector cities={cities} selectedCityId={cityId} onSelect={saveCityId} compact />
           <Link
             href="/saved"
             aria-label="Saved places"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white shadow-sm transition hover:border-foreground/20"
+            className="flex h-11 w-11 shrink-0 items-center max-[359px]:hidden justify-center rounded-full border border-border bg-white"
           >
-            <Heart className="h-4 w-4 text-foreground" strokeWidth={1.6} />
+            <Heart className="h-[18px] w-[18px]" strokeWidth={1.75} />
           </Link>
-        </header>
-
-        <VibeSearch
-          value={searchQuery}
-          onChange={setSearchQuery}
-          onSearch={runSearch}
-          onClear={clearSearch}
-          isSearching={isSearching}
-        />
-
-        <div className="px-4 pb-3 pt-1">
-          <CitySelector cities={cities} selectedCityId={cityId} onSelect={handleCitySelect} />
         </div>
+      </header>
 
+      <div className="sticky top-0 z-40 bg-background pt-2 lg:hidden">
+        <VibeSearch key={query} initialValue={query} onSearch={runSearch} onClear={clearSearch} isSearching={isSearching} />
         {!isSearchMode && (
-          <>
-            {/* Mobile Filter Strip */}
-            <div className="flex gap-2 overflow-x-auto scrollbar-none px-4 py-2">
-              {/* FilterSheet trigger pill */}
-              <FilterSheet activeTags={activeFilters} onChange={handleTagChange} />
-              {/* Quick vibe chips — first 6 taste tags */}
-              {TASTE_TAGS.slice(0, 6).map(tag => (
-                <FilterPill
-                  key={tag}
-                  label={tag}
-                  active={activeFilters.tasteTags.includes(tag as TasteTag)}
-                  onClick={() => {
-                    const next = { ...activeFilters }
-                    next.tasteTags = next.tasteTags.includes(tag as TasteTag)
-                      ? next.tasteTags.filter(t => t !== tag)
-                      : [...next.tasteTags, tag as TasteTag]
-                    handleTagChange(next)
-                  }}
-                />
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2 pb-2 pr-4">
-              <div className="flex-1 min-w-0">
-                <CategoryChips activeTags={activeFilters} onChange={handleTagChange} />
-              </div>
-            </div>
-            {(activeFilters.tasteTags.length > 0 || activeFilters.intentTags.length > 0 || activeFilters.momentTags.length > 0) && (
-              <div className="overflow-x-auto scrollbar-none border-t border-border/40">
-                <div className="flex items-center gap-2 px-4 py-2">
-                  {([
-                    ...activeFilters.tasteTags.map(t => ({ tag: t as string, type: 'taste' as const })),
-                    ...activeFilters.intentTags.map(t => ({ tag: t as string, type: 'intent' as const })),
-                    ...activeFilters.momentTags.map(t => ({ tag: t as string, type: 'moment' as const })),
-                  ]).map(({ tag, type }) => (
-                    <button
-                      key={`${type}-${tag}`}
-                      onClick={() => {
-                        const next = { ...activeFilters }
-                        if (type === 'taste') next.tasteTags = next.tasteTags.filter(t => t !== tag as TasteTag)
-                        if (type === 'intent') next.intentTags = next.intentTags.filter(t => t !== tag as IntentTag)
-                        if (type === 'moment') next.momentTags = next.momentTags.filter(t => t !== tag as MomentTag)
-                        handleTagChange(next)
-                      }}
-                      className="flex shrink-0 items-center gap-1 rounded-full bg-accent/10 border border-accent/30 px-3 py-1 text-xs font-medium text-accent"
-                    >
-                      {tag.replace(/-/g, ' ')}
-                      <X className="h-3 w-3" />
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => handleTagChange({ ...activeFilters, category: 'all', tasteTags: [], intentTags: [], momentTags: [] })}
-                    className="shrink-0 text-xs font-medium text-warm-gray-mid hover:text-foreground transition whitespace-nowrap"
-                  >
-                    Clear all
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-
-        {isSearchMode && (
-          <InterpretationStrip
-            interpretedAs={interpretedAs}
-            resultCount={searchResults?.length ?? 0}
-            onClear={clearSearch}
-          />
+          <div className="flex gap-2 overflow-x-auto px-4 py-2.5 scrollbar-none">
+            <FilterSheet activeTags={filters} onChange={applyFilters} resultCount={isLoading ? null : feed.total} />
+            <CategoryChips activeTags={filters} onChange={applyFilters} />
+          </div>
         )}
       </div>
 
-      {/* ── Desktop: sidebar + main ── */}
-      <div className="flex flex-1">
-
-        {/* Desktop sidebar (hidden mobile) */}
+      <div className="flex">
         <aside
-          className="hidden lg:flex lg:flex-col lg:flex-shrink-0 lg:sticky lg:top-[68px] lg:h-[calc(100vh-68px)] lg:overflow-y-auto lg:border-r lg:border-border"
-          style={{ width: 'var(--sidebar-w)', padding: '22px 18px', background: 'white', gap: 0 }}
+          aria-label="Filters"
+          className="sticky top-[var(--header-h)] hidden h-[calc(100vh-var(--header-h))] w-[var(--sidebar-w)] shrink-0 overflow-y-auto border-r border-border bg-white px-5 py-6 lg:block"
         >
-          {/* City */}
-          <div style={{marginBottom:22}}>
-            <p style={{fontSize:9.5,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--muted)',marginBottom:8}}>City</p>
-            <CitySelector cities={cities} selectedCityId={cityId} onSelect={handleCitySelect} />
+          <h2 className="mb-2.5 text-sm font-semibold">City</h2>
+          <CitySelector cities={cities} selectedCityId={cityId} onSelect={saveCityId} />
+          <div className="mt-7">
+            <TagSections activeTags={filters} onChange={applyFilters} />
           </div>
-
-          {/* Vibe */}
-          <div style={{marginBottom:22}}>
-            <p style={{fontSize:9.5,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--muted)',marginBottom:9}}>Vibe</p>
-            <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-              {TASTE_TAGS.map(tag => (
-                <button
-                  key={tag}
-                  onClick={() => toggleSidebarTag(tag, 'taste')}
-                  style={{
-                    padding:'6px 14px',borderRadius:20,flexShrink:0,whiteSpace:'nowrap',
-                    border:`1.5px solid ${activeFilters.tasteTags.includes(tag as TasteTag)?'var(--accent)':'var(--border)'}`,
-                    background:activeFilters.tasteTags.includes(tag as TasteTag)?'var(--accent-light)':'transparent',
-                    color:activeFilters.tasteTags.includes(tag as TasteTag)?'var(--accent)':'oklch(0.38 0.01 50)',
-                    fontSize:12,fontWeight:activeFilters.tasteTags.includes(tag as TasteTag)?600:400,
-                    transition:'all 0.14s ease',cursor:'pointer',
-                  }}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Intent */}
-          <div style={{marginBottom:22}}>
-            <p style={{fontSize:9.5,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--muted)',marginBottom:9}}>Intent</p>
-            <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-              {INTENT_TAGS.map(tag => (
-                <button
-                  key={tag}
-                  onClick={() => toggleSidebarTag(tag, 'intent')}
-                  style={{
-                    padding:'6px 14px',borderRadius:20,flexShrink:0,whiteSpace:'nowrap',
-                    border:`1.5px solid ${activeFilters.intentTags.includes(tag as IntentTag)?'var(--accent)':'var(--border)'}`,
-                    background:activeFilters.intentTags.includes(tag as IntentTag)?'var(--accent-light)':'transparent',
-                    color:activeFilters.intentTags.includes(tag as IntentTag)?'var(--accent)':'oklch(0.38 0.01 50)',
-                    fontSize:12,fontWeight:activeFilters.intentTags.includes(tag as IntentTag)?600:400,
-                    transition:'all 0.14s ease',cursor:'pointer',
-                  }}
-                >
-                  {tag.replace(/-/g, ' ')}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Moment */}
-          <div style={{marginBottom:22}}>
-            <p style={{fontSize:9.5,fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--muted)',marginBottom:9}}>Moment</p>
-            <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-              {MOMENT_TAGS.map(tag => (
-                <button
-                  key={tag}
-                  onClick={() => toggleSidebarTag(tag, 'moment')}
-                  style={{
-                    padding:'6px 14px',borderRadius:20,flexShrink:0,whiteSpace:'nowrap',
-                    border:`1.5px solid ${activeFilters.momentTags.includes(tag as MomentTag)?'var(--accent)':'var(--border)'}`,
-                    background:activeFilters.momentTags.includes(tag as MomentTag)?'var(--accent-light)':'transparent',
-                    color:activeFilters.momentTags.includes(tag as MomentTag)?'var(--accent)':'oklch(0.38 0.01 50)',
-                    fontSize:12,fontWeight:activeFilters.momentTags.includes(tag as MomentTag)?600:400,
-                    transition:'all 0.14s ease',cursor:'pointer',
-                  }}
-                >
-                  {tag.replace(/-/g, ' ')}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Clear all */}
-          {hasActiveTagFilters && (
-            <button
-              onClick={() => handleTagChange({ ...activeFilters, category: 'all', tasteTags: [], intentTags: [], momentTags: [] })}
-              style={{background:'none',border:'none',color:'var(--accent)',fontSize:12.5,fontWeight:600,textDecoration:'underline',textUnderlineOffset:2,padding:'2px 0',cursor:'pointer'}}
-            >
-              Clear all filters
-            </button>
-          )}
-
-          {/* Search interpretation strip (search mode only) */}
-          {isSearchMode && (
-            <InterpretationStrip
-              interpretedAs={interpretedAs}
-              resultCount={searchResults?.length ?? 0}
-              onClear={clearSearch}
-            />
-          )}
         </aside>
 
-        {/* Main content */}
-        <div className="flex-1 min-w-0">
-          {/* City editorial hero — scrolls away */}
-          <CityHero city={selectedCity ?? null} />
-
-      {/* Results header */}
-      <div className="flex items-center justify-between px-6 pb-2 pt-4" aria-live="polite" aria-atomic="true">
-        {/* Left: bold count + active tag names */}
-        <p className="text-sm text-foreground">
-          {isLoading && !isSearchMode ? (
-            <span className="animate-pulse text-warm-gray-mid">Loading…</span>
-          ) : isSearchMode ? (
-            <>
-              <span className="font-semibold">{searchResults?.length ?? 0} {(searchResults?.length ?? 0) === 1 ? 'result' : 'results'}</span>
-            </>
+        <div className="min-w-0 flex-1 px-4 pb-28 lg:px-8 lg:pb-16">
+          {isSearchMode ? (
+            <InterpretationStrip
+              query={query}
+              interpretedAs={isSearching ? null : (search?.interpretedAs ?? null)}
+              resultCount={search?.results.length ?? 0}
+              isSearching={isSearching}
+              failed={!isSearching && !!search?.failed}
+              onClear={clearSearch}
+            />
           ) : (
             <>
-              <span className="font-semibold">{allPlaces.length} {allPlaces.length === 1 ? 'place' : 'places'}</span>
-              {allActiveTags.map(tag => (
-                <span key={tag} className="text-warm-gray-mid"> · {tag.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>
-              ))}
+              <CityHero city={selectedCity} />
+              <MoodSentence filters={filters} onChange={applyFilters} />
+              <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 pb-3">
+                <p aria-live="polite" className="text-[15px] font-semibold tabular-nums">
+                  {isLoading ? 'Looking…' : feed.failed ? '' : `${feed.total} ${feed.total === 1 ? 'place' : 'places'}`}
+                </p>
+                <ActiveTags filters={filters} onChange={applyFilters} onClear={clearFilters} />
+              </div>
             </>
           )}
-        </p>
 
-        {/* Right: Show map toggle + Sort pill (browse mode only) */}
-        {!isSearchMode && !isLoading && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowMap((v) => !v)}
-              className="flex items-center gap-1.5"
-              style={{
-                border: '1.5px solid var(--border)',
-                borderRadius: 20,
-                fontSize: 12,
-                padding: '6px 14px',
-                background: showMap ? 'oklch(0.18 0.01 50)' : 'white',
-                color: showMap ? 'white' : 'var(--text)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
-                <line x1="8" y1="2" x2="8" y2="18"/>
-                <line x1="16" y1="6" x2="16" y2="22"/>
-              </svg>
-              Show map
-            </button>
-            <div className="flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1 text-xs font-medium text-foreground shadow-sm">
-              Sort: Featured first
-              <span className="text-warm-gray-mid text-[10px]">▾</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Content */}
-      {isSearchMode ? (
-        <div className={cn('pb-24 pt-[22px] px-[28px]', isSearching && 'opacity-50 pointer-events-none transition-opacity duration-200')}>
-          {searchResults && searchResults.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-4 py-20 text-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/8">
-                <Compass className="h-7 w-7 text-accent" strokeWidth={1.5} />
-              </div>
-              <div className="space-y-1.5">
-                <p className="font-display text-[19px] font-semibold text-foreground">Nothing here yet for that vibe</p>
-                <p className="text-sm text-warm-gray-mid">Try a different search or browse the full feed</p>
-              </div>
-              <button
-                onClick={clearSearch}
-                className="mt-1 rounded-full bg-accent px-6 py-2 text-sm font-semibold text-white transition active:scale-95"
-              >
-                Back to browse
-              </button>
-            </div>
+          {isSearchMode ? (
+            isSearching || !search ? (
+              <PlaceGrid places={null} />
+            ) : search.failed ? (
+              <FeedMessage
+                title="That search didn’t go through"
+                body="Check your connection, then try again."
+                actions={[{ label: 'Try again', onClick: () => setSearch(null) }]}
+              />
+            ) : search.results.length === 0 ? (
+              <FeedMessage
+                title="Nothing here yet for that vibe"
+                body={selectedCity ? `Try other words, or look beyond ${selectedCity.name}.` : 'Try other words, or browse everything.'}
+                actions={[
+                  ...(selectedCity ? [{ label: 'Search every city', onClick: () => saveCityId(null) }] : []),
+                  { label: 'Back to browse', onClick: clearSearch },
+                ]}
+              />
+            ) : (
+              <PlaceGrid places={search.results} extracted={search.extracted} />
+            )
+          ) : feed.failed && !isLoading ? (
+            <FeedMessage
+              title="We couldn’t load the places"
+              body="Check your connection, then try again."
+              actions={[{ label: 'Try again', onClick: () => setAttempt((n) => n + 1) }]}
+            />
+          ) : !isLoading && feed.places.length === 0 ? (
+            <FeedMessage
+              title="Try a different city or loosen the filters"
+              body="No places match your current selection"
+              actions={[
+                ...(hasFilters ? [{ label: 'Clear filters', onClick: clearFilters }] : []),
+                ...(selectedCity ? [{ label: 'Look in every city', onClick: () => saveCityId(null) }] : []),
+              ]}
+            />
           ) : (
-            <div className="grid gap-[18px]" style={{gridTemplateColumns:'repeat(auto-fill,minmax(230px,1fr))'}}>
-              {(searchResults ?? []).map((place) => (
-                <PlaceCard key={place.id} place={place} searchMode={true} matchedTags={getMatchedTags(place, extractedQuery)} />
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className={cn('transition-opacity duration-200', isLoading && 'opacity-50 pointer-events-none')}>
-          {!isLoading && allPlaces.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-8 py-20 text-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/8">
-                <Compass className="h-7 w-7 text-accent" strokeWidth={1.5} />
-              </div>
-              <div className="space-y-1.5">
-                <p className="font-display text-[19px] font-semibold text-foreground">Try a different city or loosen the filters</p>
-                <p className="text-sm text-warm-gray-mid">No places match your current selection</p>
-              </div>
-              <button
-                onClick={() => handleTagChange({ cityId, category: 'all', tasteTags: [], intentTags: [], momentTags: [] })}
-                className="mt-1 rounded-full bg-accent px-6 py-2 text-sm font-semibold text-white transition active:scale-95"
-              >
-                Clear filters
-              </button>
-            </div>
-          ) : (
-            <div className="px-4 pb-24 pt-3">
-              {/* Active filter banner — desktop only */}
-              <div className="hidden lg:block">
-                <ActiveFilterBanner
-                  activeTags={activeFilters}
-                  onRemoveTag={handleRemoveTag}
-                  onClearAll={handleClearAllFilters}
-                />
-              </div>
-
-              {/* Map strip */}
-              <MapStrip places={allPlaces} visible={showMap} />
-
-              <div className="grid gap-[18px]" style={{gridTemplateColumns:'repeat(auto-fill,minmax(230px,1fr))'}}>
-                {isLoading && allPlaces.length === 0
-                  ? Array.from({ length: 6 }).map((_, i) => (
-                      <SkeletonCard key={i} />
-                    ))
-                  : allPlaces.flatMap((place, i) => {
-                      const card = <PlaceCard key={place.id} place={place} />
-                      if (i === 9) {
-                        return [card, (
-                          <div key="submit-cta" className="md:col-span-2 lg:col-span-3">
-                            <div className="flex flex-col items-center gap-4 rounded-2xl border border-accent/20 bg-accent/[0.06] px-6 py-8 text-center">
-                              <p className="text-2xl text-accent">✦</p>
-                              <div className="space-y-1">
-                                <p className="font-display text-xl font-semibold text-foreground">Know a place with the right vibe?</p>
-                                <p className="text-sm text-warm-gray-mid">Submit it to the Vibe Index.</p>
-                              </div>
-                              <Link
-                                href="/submit"
-                                className="rounded-full border border-accent px-6 py-2 text-sm font-semibold text-accent transition hover:bg-accent hover:text-white active:scale-95"
-                              >
-                                Submit a place
-                              </Link>
-                            </div>
-                          </div>
-                        )]
-                      }
-                      return [card]
-                    })}
-              </div>
-
-              {!isLoading && hasMore && (
-                <button
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-border py-3 text-sm font-semibold text-foreground transition active:scale-95 disabled:opacity-50"
-                >
-                  {loadingMore && (
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+            <>
+              <PlaceGrid places={feed.places} dimmed={isLoading} />
+              {!isLoading && remaining > 0 && (
+                <div className="mt-10 text-center">
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    className="min-h-12 w-full rounded-full border border-foreground/25 px-8 text-[15px] font-semibold transition-colors hover:border-foreground disabled:opacity-60 sm:w-auto"
+                  >
+                    {loadingMore ? 'Loading…' : 'Load more places'}
+                  </button>
+                  {moreFailed && (
+                    <p role="alert" className="mt-3 text-sm text-warm-gray-mid">
+                      Those didn’t load. Check your connection and try again.
+                    </p>
                   )}
-                  {loadingMore ? 'Loading…' : 'Load more places'}
-                </button>
+                </div>
               )}
-            </div>
+            </>
           )}
+
+          <section className="mt-14 flex flex-col items-start gap-5 rounded-2xl bg-accent/10 px-6 py-8 sm:flex-row sm:items-center sm:justify-between lg:px-10">
+            <div>
+              <h2 className="font-display text-[26px] font-semibold leading-tight">Know a place with the right vibe?</h2>
+              <p className="mt-1 text-[15px] text-warm-gray-mid">Submit it to the Vibe Index.</p>
+            </div>
+            <Link
+              href="/submit"
+              className="inline-flex min-h-12 shrink-0 items-center rounded-full bg-accent-ink px-7 text-[15px] font-semibold text-white transition-colors hover:bg-foreground"
+            >
+              Submit a place
+            </Link>
+          </section>
         </div>
-      )}
-        </div> {/* /flex-1 main content */}
-      </div> {/* /flex flex-1 desktop row */}
+      </div>
     </div>
   )
 }

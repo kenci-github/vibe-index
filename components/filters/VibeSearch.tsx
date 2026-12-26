@@ -1,56 +1,58 @@
 'use client'
 
+import { useState } from 'react'
 import { X } from 'lucide-react'
 
 interface VibeSearchProps {
-  value: string
-  onChange: (v: string) => void
+  /** Remount with a new key when the query changes from outside. */
+  initialValue: string
   onSearch: (v: string) => void
   onClear: () => void
   isSearching: boolean
 }
 
-export default function VibeSearch({ value, onChange, onSearch, onClear, isSearching }: VibeSearchProps) {
-  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter' && value.trim().length >= 2) {
-      onSearch(value)
-    }
+export default function VibeSearch({ initialValue, onSearch, onClear, isSearching }: VibeSearchProps) {
+  const [value, setValue] = useState(initialValue)
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (value.trim().length < 2) return
+    // Drop the phone keyboard so the results are visible
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    onSearch(value.trim())
   }
 
   function handleClear() {
-    onChange('')
-    onClear()
+    setValue('')
+    if (initialValue) onClear()
   }
 
   return (
-    <div className="px-4 pt-3 pb-2">
-      <div className="relative flex items-center rounded-2xl bg-white ring-1 ring-border shadow-[0_2px_12px_rgba(0,0,0,0.07)] focus-within:ring-accent transition-shadow">
-        <span className="absolute left-4 text-[15px] text-accent/60 select-none pointer-events-none">✦</span>
+    <form role="search" onSubmit={handleSubmit} className="px-4">
+      <div className="relative flex items-center rounded-full bg-white shadow-[0_2px_12px_rgba(60,35,20,0.10)] ring-1 ring-transparent transition-shadow focus-within:ring-2 focus-within:ring-accent">
+        <span aria-hidden="true" className="pointer-events-none absolute left-5 text-[15px] text-accent">✦</span>
         <input
           type="text"
+          enterKeyHint="search"
+          maxLength={200}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder='Try "dim cocktails for a second date"'
-          className="w-full min-h-[52px] rounded-2xl bg-transparent py-3.5 pl-10 pr-10 text-base text-foreground placeholder:italic placeholder:text-warm-gray-mid/60 focus:outline-none"
+          onChange={(e) => setValue(e.target.value)}
+          aria-label="Search places by vibe"
+          aria-busy={isSearching}
+          placeholder="Try “dim cocktails, second date”"
+          className="min-h-[52px] w-full rounded-full bg-transparent pl-11 pr-12 text-base text-foreground placeholder:text-warm-gray-mid focus:outline-none"
         />
         {value && (
           <button
+            type="button"
             onClick={handleClear}
             aria-label="Clear search"
-            className="absolute right-3.5 flex h-6 w-6 items-center justify-center rounded-full bg-stone-100 text-warm-gray-mid transition-colors hover:bg-stone-200"
+            className="absolute right-1 flex h-11 w-11 items-center justify-center rounded-full text-warm-gray-mid hover:text-foreground"
           >
-            <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+            <X className="h-[18px] w-[18px]" />
           </button>
         )}
       </div>
-
-      {isSearching && (
-        <div className="flex items-center gap-2 px-1 pt-2">
-          <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-          <span className="text-sm text-warm-gray-mid">Finding your vibe…</span>
-        </div>
-      )}
-    </div>
+    </form>
   )
 }

@@ -24,14 +24,14 @@ test('category label shows on place cards in filtered feed', async ({ page }) =>
 
   // Non-hero cards (index 1+) show the category label below them.
   // The label renders as "{emoji} {label}" e.g. "🍸 Drinks".
-  await expect(page.getByText('🍸 Drinks').first()).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(/Drinks in /).first()).toBeVisible({ timeout: 10_000 })
 })
 
 // ─── TEST A2: Category pill on place detail page ──────────────────────────────
 test('category pill visible on place detail page', async ({ page }) => {
   await page.goto(`/place/${DRINK_PLACE_ID}`)
   await expect(page.getByRole('heading', { name: DRINK_PLACE_NAME })).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText('🍸 Drinks').first()).toBeVisible()
+  await expect(page.getByText(/Drinks in /).first()).toBeVisible()
 })
 
 // ─── TEST A3: "See more" link on detail page ──────────────────────────────────

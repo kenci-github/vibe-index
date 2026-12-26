@@ -15,33 +15,17 @@ const config: Config = {
     },
     extend: {
       colors: {
-        accent: '#C4622D',
+        accent: { DEFAULT: '#C4622D', ink: '#A84E1F' },
         background: '#FAF9F7',
         foreground: '#1A1814',
         surface: '#FFFFFF',
         'warm-gray': {
-          mid: '#8C7B72',
+          mid: '#6B5E57',
           light: '#B8A89F',
         },
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-        },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
-        },
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
-        },
+        border: '#E6DFD9',
+        input: '#E6DFD9',
+        ring: '#A84E1F',
         'design-text':    'var(--text)',
         'design-muted':   'var(--muted)',
         'design-dim':     'var(--dim)',
@@ -51,10 +35,14 @@ const config: Config = {
         'design-card':    'var(--card)',
       },
       fontFamily: {
-        sans: ['var(--font-jakarta)', 'var(--font-dm-sans)', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-dm-sans)', 'system-ui', 'sans-serif'],
         mono: ['monospace'],
         display: ['var(--font-cormorant)', 'Georgia', 'serif'],
       },
+      keyframes: {
+        spring: { '0%, 100%': { transform: 'scale(1)' }, '40%': { transform: 'scale(1.35)' } },
+      },
+      animation: { spring: 'spring 0.3s cubic-bezier(0.22, 1, 0.36, 1)' },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',

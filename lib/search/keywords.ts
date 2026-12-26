@@ -154,5 +154,5 @@ export function formatInterpretation(parsed: ParsedQuery): string {
   if (!chips.length) return ''
   return chips
     .map(c => c.charAt(0).toUpperCase() + c.slice(1).replace(/-/g, ' '))
-    .join(' · ')
+    .join(', ')
 }

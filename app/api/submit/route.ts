@@ -4,13 +4,19 @@ import { NextRequest, NextResponse } from 'next/server'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ALLOWED_SOCIAL_HOSTS = new Set([
-  'tiktok.com', 'www.tiktok.com',
+  'tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'm.tiktok.com',
   'instagram.com', 'www.instagram.com',
-  'youtube.com', 'www.youtube.com',
+  'youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be',
 ])
 
 function parseUrl(raw: string): URL | null {
-  try { return new URL(raw) } catch { return null }
+  try {
+    const url = new URL(raw)
+    // Links get rendered as buttons once approved, so never store javascript: and the like
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
+  } catch {
+    return null
+  }
 }
 
 export async function POST(req: NextRequest) {

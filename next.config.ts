@@ -4,11 +4,14 @@ const isDev = process.env.NODE_ENV === 'development'
 
 const csp = [
   "default-src 'self'",
+  // Next.js requires unsafe-inline for styles; unsafe-eval only needed in dev (hot reload)
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in https://images.unsplash.com",
   "connect-src 'self' https://*.supabase.co https://*.supabase.in",
+  // Players used by VideoEmbed
+  'frame-src https://www.tiktok.com https://www.youtube-nocookie.com https://www.instagram.com',
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

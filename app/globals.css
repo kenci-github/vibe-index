@@ -5,21 +5,16 @@
 @layer base {
   :root {
     /* === Color Tokens === */
-    --accent:        oklch(0.58 0.14 32);
-    --accent-light:  oklch(0.95 0.04 32);
-    --accent-mid:    oklch(0.72 0.11 32);
-    --border:        oklch(0.91 0.008 55);
-    --muted:         oklch(0.52 0.01 55);
-    --dim:           oklch(0.72 0.008 55);
-    --surface:       oklch(0.975 0.007 55);
-    --bg:            oklch(0.985 0.006 55);
-    --card:          #ffffff;
-    --text:          oklch(0.18 0.01 50);
-
-    /* === Accent Variants (swap to change theme) === */
-    /* Coral (default): --accent: oklch(0.58 0.14 32); */
-    /* Sage:            --accent: oklch(0.50 0.10 155); --accent-light: oklch(0.95 0.03 155); --accent-mid: oklch(0.72 0.07 155); */
-    /* Indigo:          --accent: oklch(0.50 0.16 270); --accent-light: oklch(0.95 0.04 270); --accent-mid: oklch(0.72 0.11 270); */
+    --accent:        #C4622D;
+    --accent-ink:    #A84E1F; /* accent dark enough for text and for fills under white text (AA) */
+    --accent-light:  #F7E9E0;
+    --border:        #E6DFD9;
+    --muted:         #6B5E57;
+    --dim:           #857770;
+    --surface:       #F5F1ED;
+    --bg:            #FAF9F7;
+    --card:          #FFFFFF;
+    --text:          #1A1814;
 
     /* === Spacing & Layout === */
     --radius-card:      14px;
@@ -55,6 +50,33 @@
 
   html {
     scroll-behavior: smooth;
+    scrollbar-color: var(--dim) transparent;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -88,22 +110,6 @@
   .scroll-x::-webkit-scrollbar {
     display: none;
   }
-
-  .card-airbnb {
-    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.12);
-    transition: transform 200ms ease, box-shadow 200ms ease;
-  }
-
-  .card-airbnb:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
-  }
-}
-
-@keyframes springBounce {
-  0%   { transform: scale(1); }
-  40%  { transform: scale(1.45); }
-  100% { transform: scale(1); }
 }
 
 .filter-sheet-content[data-state="open"] {

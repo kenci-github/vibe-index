@@ -106,6 +106,38 @@ async function extractWithHaiku(query: string): Promise<ParsedQuery | null> {
   }
 }
 
+const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+/** Places named in the query first, then best tag overlap. */
+function rank(places: Place[], parsed: ParsedQuery, query: string): Place[] {
+  const needle = fold(query)
+  const named = needle.length >= 3 ? places.filter((p) => fold(p.name).includes(needle)) : []
+
+  const wantsTags = parsed.taste_tags.length + parsed.intent_tags.length + parsed.moment_tags.length > 0
+  const score = (p: Place) =>
+    (p.taste_tags ?? []).filter((t) => parsed.taste_tags.includes(t)).length +
+    (p.intent_tags ?? []).filter((t) => parsed.intent_tags.includes(t)).length +
+    (p.moment_tags ?? []).filter((t) => parsed.moment_tags.includes(t)).length
+
+  let matches: Place[]
+  if (!wantsTags && !parsed.category && !parsed.is_quiet) {
+    // Nothing recognised as a vibe: look for the words themselves
+    matches = places.filter((p) => fold([p.neighbourhood, p.city_name, p.description].join(' ')).includes(needle))
+  } else {
+    matches = places
+      .map((place) => ({ place, score: score(place) }))
+      .filter((r) => !wantsTags || r.score > 0)
+      .sort((a, b) => b.score - a.score) // stable, so ties keep the featured/newest order
+      .map((r) => r.place)
+    if (parsed.category) {
+      const inCategory = matches.filter((p) => p.category === parsed.category)
+      // The category is a guess; if it matches nothing, the tags alone still answer the query
+      if (inCategory.length || !wantsTags) matches = inCategory
+    }
+  }
+  return [...new Set([...named, ...matches])].slice(0, 20)
+}
+
 // ── Route handler ─────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
@@ -118,7 +150,7 @@ export async function POST(req: NextRequest) {
 
   const { query, city_id } = body
 
-  if (!query || !query.trim()) {
+  if (typeof query !== 'string' || !query.trim()) {
     return NextResponse.json({ error: 'Query required' }, { status: 400 })
   }
 
@@ -145,29 +177,23 @@ export async function POST(req: NextRequest) {
     .eq('active', true)
 
   if (city_id) q = q.eq('city_id', city_id)
-  if (parsed.category) q = q.eq('category', parsed.category)
 
-  if (hasFilters) {
-    if (parsed.taste_tags.length)  q = q.overlaps('taste_tags',  parsed.taste_tags)
-    if (parsed.intent_tags.length) q = q.overlaps('intent_tags', parsed.intent_tags)
-    if (parsed.moment_tags.length) q = q.overlaps('moment_tags', parsed.moment_tags)
-    if (parsed.is_quiet)           q = q.not('taste_tags', 'cs', '{"loud"}')
-  }
+  if (parsed.is_quiet) q = q.not('taste_tags', 'cs', '{"loud"}')
 
+  // shortcut: ranks up to 200 places in memory; move to an RPC when the index outgrows that
   const { data, error } = await q
     .order('featured', { ascending: false })
     .order('created_at', { ascending: false })
-    .limit(20)
+    .order('id')
+    .limit(200)
 
   if (error) {
     console.error('search error:', error)
     return NextResponse.json({ error: 'Search failed' }, { status: 500 })
   }
 
-  const results: Place[] = (data as Place[]) ?? []
-  const interpreted_as = hasFilters
-    ? formatInterpretation(parsed)
-    : 'Showing all places'
+  const results = rank((data as Place[]) ?? [], parsed, query.trim())
+  const interpreted_as = hasFilters ? formatInterpretation(parsed) : null
 
   return NextResponse.json(
     {

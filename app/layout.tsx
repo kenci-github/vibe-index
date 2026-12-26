@@ -20,7 +20,7 @@ const cormorant = Cormorant_Garamond({
   display: 'swap',
 })
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://vibeindex.app'
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://vibeindex.app'
 
 export const metadata: Metadata = {
   title: 'Vibe Index',

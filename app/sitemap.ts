@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { getPlaces } from '@/lib/db/supabase'
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://vibeindex.app'
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://vibeindex.app'
 const PAGE_SIZE = 100
 
 async function getAllPlaces() {

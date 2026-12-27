@@ -36,7 +36,7 @@ jobs:
 
       # Reads the configured database. It cannot write: the service role key is not set here.
       - name: Test
-        run: npx playwright test unit video-url api-validation search-api flows
+        run: npx playwright test unit video-url api-validation search-api flows analytics phase2 phase5 phase6
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY }}

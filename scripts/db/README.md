@@ -5,7 +5,8 @@ Run all scripts in the **Supabase SQL Editor** (Dashboard → SQL Editor → New
 ## New database
 
 Run `schema.sql`, then `migrate-p8-3-taste-affinity.sql`, then restore the rows from a Supabase backup.
-The other `migrate-*` files are history: the live database already has them.
+The other `migrate-*` files are history: the live database already has them, except
+`migrate-p10-2-revoke-writes.sql`, which still has to run there.
 
 ## Files
 
@@ -16,27 +17,9 @@ Every table, index, view and access rule the app uses. Update it whenever a migr
 Removes public write access and hides inactive places. Run on the live database on 2026-12-27. It is safe to re-run.
 On another database, deploy the app first: older versions write events with the public key.
 
-### `migrate-backup.sql`
-Re-applies the full multi-city migration to a clean/restored database.
-Use this if you've rolled back and want to re-apply the schema.
-
-**What it does:**
-1. Creates `countries` table (id, name, code)
-2. Creates `cities` table (id, name, country_id FK)
-3. Seeds 10 countries and 10 cities
-4. Adds `city_id` FK column to `places`
-5. Populates `city_id` by matching the `city` text column to city names
-6. Creates the `places_with_location` view (joins places → cities → countries)
-
-### `restore.sql`
-Rolls back the multi-city migration completely.
-
-**What it does:**
-1. Drops the `places_with_location` view
-2. Removes the `city_id` column from `places`
-3. Drops the `cities` and `countries` tables
-
-> **Warning:** This is destructive. Take a backup before running.
+### `migrate-p10-2-revoke-writes.sql`
+Removes the public key's insert, update and delete rights on every table, now and for new tables.
+Not yet run on the live database. It is safe to re-run.
 
 ## Notes
 

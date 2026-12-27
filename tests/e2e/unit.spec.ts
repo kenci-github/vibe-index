@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { parseVibeQuery } from '../../lib/search/keywords'
-import { isSocialUrl } from '../../lib/validation'
+import { MAX_URL_LENGTH, instagramUrl, isSocialUrl, parseUrl } from '../../lib/validation'
 
 test('keyword search matches whole words only', () => {
   const nothing = { taste_tags: [], intent_tags: [], moment_tags: [], category: null }
@@ -37,6 +37,20 @@ test('isSocialUrl accepts share links and rejects lookalikes', () => {
   for (const bad of ['https://eviltiktok.com/a', 'https://tiktok.com.evil.com/a', 'javascript://www.tiktok.com/%0aalert(1)', 'nope']) {
     expect(isSocialUrl(bad), bad).toBe(false)
   }
+})
+
+test('links over the length limit are rejected', () => {
+  const link = (length: number) => 'https://youtu.be/'.padEnd(length, 'x')
+  expect(parseUrl(link(MAX_URL_LENGTH))).not.toBeNull()
+  expect(isSocialUrl(link(MAX_URL_LENGTH))).toBe(true)
+  expect(parseUrl(link(MAX_URL_LENGTH + 1))).toBeNull()
+  expect(isSocialUrl(link(MAX_URL_LENGTH + 1))).toBe(false)
+})
+
+test('instagramUrl accepts a handle or a full link', () => {
+  expect(instagramUrl('barbasso')).toBe('https://instagram.com/barbasso')
+  expect(instagramUrl('@bar.basso')).toBe('https://instagram.com/bar.basso')
+  expect(instagramUrl('https://www.instagram.com/barbasso')).toBe('https://www.instagram.com/barbasso')
 })
 
 test('getPlaceById tells a missing place from an outage', async () => {
@@ -129,4 +143,37 @@ test('a search is cached, unless Claude failed to answer it', async () => {
 
   expect(await search(() => json(answer))).toEqual({ cache: expect.stringContaining('s-maxage'), ai: true })
   expect(await search(() => json({ error: { message: 'down' } }, 500))).toEqual({ cache: 'no-store', ai: false })
+})
+
+test('search understands place names and cities inside a longer query', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { NextRequest } = require('next/server') as typeof import('next/server')
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { GET } = require('../../app/api/search/route') as typeof import('../../app/api/search/route')
+  const place = (name: string, city_name: string, category: string, taste_tags: string[]) =>
+    ({ id: name, name, city_name, category, taste_tags, intent_tags: [], moment_tags: [], neighbourhood: null, description: null })
+  const rows = [
+    place('Bar Tausend', 'Berlin', 'drink', ['dim']),
+    place('Ballhaus', 'Berlin', 'nightlife', ['kinetic']),
+    place('Bar Basso', 'Milan', 'drink', ['cozy']),
+    place('Sketch', 'London', 'food', ['loud']),
+    place('Le Coucou', 'New York City', 'food', ['chic']),
+  ]
+  const search = async (query: string) => {
+    let names: string[] = []
+    // No Claude key, so keywords answer
+    await withFakes({ ANTHROPIC_API_KEY: '' }, async () => json(rows), async () => {
+      const res = await GET(new NextRequest(`http://localhost/api/search?q=${encodeURIComponent(query)}`))
+      names = (await res.json()).results.map((p: { name: string }) => p.name)
+    })
+    return names
+  }
+  expect((await search('Bar Basso'))[0]).toBe('Bar Basso')
+  expect((await search('Bar Basso Milan'))[0]).toBe('Bar Basso')
+  expect((await search('dinner at bar basso, please'))[0]).toBe('Bar Basso')
+  expect(await search('dim bar in Berlin')).toEqual(['Bar Tausend'])
+  expect(await search('places in berlin')).toEqual(['Bar Tausend', 'Ballhaus'])
+  expect(await search('chic food nyc')).toEqual(['Le Coucou'])
+  // "sketchy" is not Sketch
+  expect(await search('sketchy')).toEqual([])
 })

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import CitySelector from '@/components/filters/CitySelector'
-import { EMAIL_RE, isSocialUrl, parseUrl } from '@/lib/validation'
+import { EMAIL_RE, MAX_URL_LENGTH, isSocialUrl, parseUrl } from '@/lib/validation'
 import type { City, Country } from '@/types'
 
 interface SubmitFormProps {
@@ -45,6 +45,8 @@ export default function SubmitForm({ cities }: SubmitFormProps) {
     if (socialUrl.trim() && !isSocialUrl(socialUrl.trim())) {
       errs.socialUrl = 'Use a full TikTok, Instagram or YouTube link'
     }
+    if (bookingUrl.trim().length > MAX_URL_LENGTH) errs.bookingUrl = 'This link is too long. Try a shorter one'
+    if (socialUrl.trim().length > MAX_URL_LENGTH) errs.socialUrl = 'This link is too long. Try a shorter one'
     if (!EMAIL_RE.test(email.trim())) errs.email = 'Add an email address, like you@example.com'
     return errs
   }

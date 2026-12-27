@@ -2,6 +2,7 @@
 
 import { MessageCircle, CalendarCheck, Scissors, ExternalLink, Phone, Instagram } from 'lucide-react'
 import { logEvent } from '@/lib/analytics/events'
+import { instagramUrl } from '@/lib/validation'
 
 interface BookingCTAProps {
   bookingUrl: string | null
@@ -45,7 +46,7 @@ export default function BookingCTA({ bookingUrl, ctaType, placeId, placeName }: 
       external: false,
     },
     instagram: {
-      href: `https://instagram.com/${bookingUrl}`,
+      href: instagramUrl(bookingUrl),
       label: 'DM on Instagram',
       icon: <Instagram className="h-[18px] w-[18px]" aria-hidden="true" />,
       external: true,

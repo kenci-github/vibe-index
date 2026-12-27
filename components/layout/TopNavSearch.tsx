@@ -3,11 +3,14 @@
 import { useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { X } from 'lucide-react'
+import { logEvent } from '@/lib/analytics/events'
+import { useSavedCityId } from '@/lib/storage/bookmarks'
 
 function SearchField({ query }: { query: string }) {
   const [value, setValue] = useState(query)
   const pathname = usePathname()
   const router = useRouter()
+  const cityId = useSavedCityId()
 
   // On home the feed reads ?q= itself, so skip the server round trip
   function go(href: string) {
@@ -18,7 +21,9 @@ function SearchField({ query }: { query: string }) {
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const q = value.trim()
-    if (q.length >= 2) go(`/?q=${encodeURIComponent(q)}`)
+    if (q.length < 2) return
+    logEvent({ event_type: 'search_submitted', search_query: q, city_id: cityId ?? undefined })
+    go(`/?q=${encodeURIComponent(q)}`)
   }
 
   function handleClear() {

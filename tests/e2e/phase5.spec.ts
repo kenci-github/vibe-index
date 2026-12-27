@@ -138,7 +138,6 @@ test('full user journey: city → filter → card → back', async ({ page }) =>
   // Step 3: Click the first place card
   const firstCard = page.locator('a[href^="/place/"]').first()
   await expect(firstCard).toBeVisible()
-  const cardHref = await firstCard.getAttribute('href')
   await firstCard.dispatchEvent('click')
 
   // Step 4: Assert detail page loaded (place name visible, URL changed)

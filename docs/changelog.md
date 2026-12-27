@@ -113,3 +113,18 @@
 
 ### Removed
 - Unused waitlist form and routes, PostHog hook, `geist`, `class-variance-authority`
+
+---
+
+## Review fixes (2026-12-27)
+
+### Fixed
+- Keyword search finds singular words ("cocktail", "drink", "friend", "nail", "oyster"), and "cosy" and "pub"
+- Sitemap, `robots.txt` and share previews used a dead address: `NEXT_PUBLIC_BASE_URL` is now set in Vercel
+
+### Changed
+- CI runs on Node 24, like production
+- New tests: what `/api/events` stores, and that failed AI searches are not cached
+
+### Removed
+- Duplicate check in `/api/submit` that could never run

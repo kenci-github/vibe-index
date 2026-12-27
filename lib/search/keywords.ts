@@ -10,6 +10,7 @@ export const KEYWORD_MAP: Record<string, {
   'sexy':            { taste_tags: ['sexy', 'dim', 'intimate'] },
   'romantic':        { taste_tags: ['intimate', 'dim'], intent_tags: ['date'] },
   'cozy':            { taste_tags: ['cozy', 'intimate'] },
+  'cosy':            { taste_tags: ['cozy', 'intimate'] },
   'quiet':           { taste_tags: [] },  // handled as negative filter (is_quiet flag)
   'dim':             { taste_tags: ['dim'] },
   'dimly':           { taste_tags: ['dim'] },
@@ -41,7 +42,7 @@ export const KEYWORD_MAP: Record<string, {
   'solo':            { intent_tags: ['solo'] },
   'alone':           { intent_tags: ['solo'] },
   'group':           { intent_tags: ['group'] },
-  'friends':         { intent_tags: ['group'] },
+  'friend':          { intent_tags: ['group'] },
   'girls':           { intent_tags: ['girls-night'] },
   'galentines':      { intent_tags: ['girls-night'] },
   'brunch':          { intent_tags: ['brunch'], category: 'food' },
@@ -53,7 +54,7 @@ export const KEYWORD_MAP: Record<string, {
   'spa':             { intent_tags: ['spa'], category: 'spa' },
   'massage':         { intent_tags: ['spa'], category: 'spa' },
   'wellness':        { intent_tags: ['solo-reset', 'spa'], category: 'wellness' },
-  'nails':           { intent_tags: ['manicure'], category: 'nails' },
+  'nail':            { intent_tags: ['manicure'], category: 'nails' },
   'manicure':        { intent_tags: ['manicure'], category: 'nails' },
   'pedicure':        { intent_tags: ['manicure'], category: 'nails' },
   'dessert':         { intent_tags: ['dessert'] },
@@ -64,10 +65,11 @@ export const KEYWORD_MAP: Record<string, {
   'reset':           { intent_tags: ['solo-reset'] },
   'recharge':        { intent_tags: ['solo-reset'] },
   'late':            { intent_tags: ['late-night'], moment_tags: ['late-night'] },
-  'drinks':          { taste_tags: ['sexy', 'dim'], category: 'drink' },
-  'cocktails':       { taste_tags: ['elegant', 'sexy'], category: 'drink' },
+  'drink':           { taste_tags: ['sexy', 'dim'], category: 'drink' },
+  'cocktail':        { taste_tags: ['elegant', 'sexy'], category: 'drink' },
   'wine':            { taste_tags: ['intimate', 'elegant'], category: 'drink' },
   'bar':             { taste_tags: ['loud', 'kinetic'], category: 'drink' },
+  'pub':             { category: 'drink' },
   'nightlife':       { taste_tags: ['loud', 'kinetic', 'playful'], category: 'nightlife' },
   'dancing':         { taste_tags: ['loud', 'kinetic'], category: 'nightlife' },
   'dinner':          { moment_tags: ['before-dinner'], category: 'food' },
@@ -75,7 +77,7 @@ export const KEYWORD_MAP: Record<string, {
   'food':            { category: 'food' },
   'restaurant':      { category: 'food' },
   'sushi':           { taste_tags: ['elegant', 'dim'], category: 'food' },
-  'oysters':         { taste_tags: ['sexy', 'elegant'], category: 'food' },
+  'oyster':          { taste_tags: ['sexy', 'elegant'], category: 'food' },
   'seafood':         { taste_tags: ['elegant'], category: 'food' },
   'pastries':        { intent_tags: ['brunch'], category: 'cafe' },
   'pastry':          { intent_tags: ['brunch'], category: 'cafe' },
@@ -111,7 +113,7 @@ export interface ParsedQuery {
   raw_query: string
 }
 
-// Longest first. Whole words with an optional plural, so "spacious" isn't "spa" and "chair" isn't "hair"
+// Longest first. Whole words with an optional plural, so list the singular. "spacious" isn't "spa" and "chair" isn't "hair"
 const KEYWORDS = Object.keys(KEYWORD_MAP)
   .sort((a, b) => b.length - a.length)
   .map((keyword) => ({ keyword, pattern: new RegExp(`(?<![\\p{L}\\p{N}])${keyword}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u') }))

@@ -72,10 +72,6 @@ export async function POST(req: NextRequest) {
     submitter_email,
   })
 
-  if (error?.code === '23505') {
-    // Silent dedup — don't reveal to caller
-    return NextResponse.json({ success: true })
-  }
   if (error) {
     console.error('submission insert error:', error)
     return NextResponse.json({ error: 'Submission failed' }, { status: 500 })

@@ -7,7 +7,7 @@ export default function AppleIcon() {
   return new ImageResponse(
     <div
       style={{
-        background: '#FF4D4D',
+        background: '#C4622D',
         width: '100%',
         height: '100%',
         display: 'flex',

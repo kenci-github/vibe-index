@@ -146,7 +146,6 @@ export default function CitySelector({ cities, selectedCityId, onSelect, compact
         <button {...triggerProps}>{triggerContent}</button>
       </SheetTrigger>
       <SheetContent
-        side="bottom"
         // Focus the sheet, not the search field: the phone keyboard would cover the list
         onOpenAutoFocus={(e) => {
           e.preventDefault()

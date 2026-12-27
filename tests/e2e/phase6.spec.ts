@@ -232,6 +232,8 @@ test('"Matched for:" reason line appears on cards in search mode', async ({ page
 
 // ─── TEST B8: No JS errors during search flow ─────────────────────────────────
 test('search flow produces no console errors', async ({ page }) => {
+  // Saving events needs the service role key, which test runs may not have
+  await page.route('**/api/events', (route) => route.fulfill({ json: { ok: true } }))
   const consoleErrors: string[] = []
   page.on('console', (msg) => {
     if (

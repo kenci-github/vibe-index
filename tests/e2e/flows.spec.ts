@@ -80,6 +80,17 @@ test('submit API rejects links that are not http(s)', async ({ request }) => {
   expect((await social.json()).error).toContain('Social URL')
 })
 
+test('a place page works when the browser blocks storage', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'networkidle' })
+  const href = await cards(page).first().getAttribute('href')
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError') } })
+  })
+  await page.goto(href!, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('button', { name: /^Save / }).first()).toBeVisible()
+  await expect(page.getByText('Something went wrong')).toBeHidden()
+})
+
 test.describe('desktop city menu', () => {
   test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })
 

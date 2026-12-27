@@ -29,7 +29,7 @@ export default defineConfig({
   ],
   // Dev server should already be running on 3000
   webServer: {
-    command: 'npm run dev',
+    command: process.env.CI ? 'npm start' : 'npm run dev',
     url: 'http://localhost:3000',
     reuseExistingServer: true,
     timeout: 30_000,

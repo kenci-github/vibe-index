@@ -80,3 +80,36 @@
 ### Removed
 - Placeholder map (positions were invented), the Sort pill (did nothing), `StarRating`, `ActiveFilterBanner`
 - Unused code: `/api/oembed`, `/api/cities`, `TagFilter`, `HScrollRow`, `ui/button`, `ui/badge`, `@radix-ui/react-slot`
+
+---
+
+## Audit fixes (2026-12-27)
+
+### Security
+- `scripts/db/migrate-p10-1-lock-down.sql`: public key can no longer write to `place_submissions`, `events` or `waitlist`, or touch `submissions`, `saved_places` and the old backup table; `places_with_location` obeys row security
+- `/api/events` accepts known event types only, caps the body at 4 KB and writes with the service role key
+- Next.js and other dependencies updated for known vulnerabilities
+
+### Changed
+- `/api/search` is `GET ?q=&city_id=` so the CDN can cache it; Claude gets 4 seconds before keywords answer
+- Sitemap and the submit page's city list refresh hourly
+- Booking, video and share events record `place_id`
+- Tag and category types derive from `lib/constants`
+- CI runs the unit, API and main flow tests
+
+### Fixed
+- Blocked browser storage crashed place pages
+- A database outage showed "Place not found"
+- Keyword search matched parts of words ("chair" as hair) and asked for loud places on quiet searches
+- The submit form and API now share one link check, and accept `vt.tiktok.com`
+- Service worker stored error pages and grew without limit
+- App icons and share image use the brand colour
+- A search answered by keywords because Claude was slow or down is no longer cached
+- "Others also loved" works: its database function had a type error and had never been created
+- `docs/data-model.md` matches the current database
+
+### Added
+- `scripts/db/schema.sql`: full schema for a new database
+
+### Removed
+- Unused waitlist form and routes, PostHog hook, `geist`, `class-variance-authority`

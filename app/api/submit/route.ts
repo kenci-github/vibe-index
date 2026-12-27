@@ -1,23 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ALLOWED_SOCIAL_HOSTS = new Set([
-  'tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'm.tiktok.com',
-  'instagram.com', 'www.instagram.com',
-  'youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be',
-])
-
-function parseUrl(raw: string): URL | null {
-  try {
-    const url = new URL(raw)
-    // Links get rendered as buttons once approved, so never store javascript: and the like
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
-  } catch {
-    return null
-  }
-}
+import { createAdminClient } from '@/lib/db/admin'
+import { EMAIL_RE, UUID_RE, isSocialUrl, parseUrl } from '@/lib/validation'
 
 export async function POST(req: NextRequest) {
   let body: Record<string, unknown>
@@ -63,8 +46,7 @@ export async function POST(req: NextRequest) {
 
   let booking_url: string | null = null
   if (booking_url_raw) {
-    const parsed = parseUrl(booking_url_raw)
-    if (!parsed) {
+    if (!parseUrl(booking_url_raw)) {
       return NextResponse.json({ error: 'Booking URL is not a valid URL' }, { status: 400 })
     }
     booking_url = booking_url_raw
@@ -72,8 +54,7 @@ export async function POST(req: NextRequest) {
 
   let social_url: string | null = null
   if (social_url_raw) {
-    const parsed = parseUrl(social_url_raw)
-    if (!parsed || !ALLOWED_SOCIAL_HOSTS.has(parsed.hostname)) {
+    if (!isSocialUrl(social_url_raw)) {
       return NextResponse.json(
         { error: 'Social URL must be a TikTok, Instagram, or YouTube link' },
         { status: 400 }
@@ -82,12 +63,7 @@ export async function POST(req: NextRequest) {
     social_url = social_url_raw
   }
 
-  const admin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
-
-  const { error } = await admin.from('place_submissions').insert({
+  const { error } = await createAdminClient().from('place_submissions').insert({
     place_name,
     city_id,
     vibe_description: vibe_description || null,

@@ -99,7 +99,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
               </p>
             </div>
             <div className="-mr-1 flex shrink-0 lg:pt-3">
-              <ShareButton />
+              <ShareButton placeId={place.id} />
               <BookmarkButton id={place.id} name={place.name} />
             </div>
           </div>
@@ -115,7 +115,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
           )}
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <BookingCTA bookingUrl={place.booking_url} ctaType={place.cta_type} placeName={place.name} />
+            <BookingCTA bookingUrl={place.booking_url} ctaType={place.cta_type} placeId={place.id} placeName={place.name} />
             {place.google_maps_url && (
               <a
                 href={place.google_maps_url}
@@ -164,7 +164,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
 
           {place.tiktok_url && (
             <div className="mt-8">
-              <VideoEmbed url={place.tiktok_url} thumbnail={place.thumbnail_url} placeName={place.name} />
+              <VideoEmbed url={place.tiktok_url} thumbnail={place.thumbnail_url} placeId={place.id} placeName={place.name} />
             </div>
           )}
         </div>

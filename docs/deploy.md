@@ -24,14 +24,21 @@ In **Vercel → Project → Settings → Environment Variables**, add:
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` | `sb_publishable_...` |
 | `NEXT_PUBLIC_BASE_URL` | `https://your-domain.vercel.app` (or custom domain) |
+| `SUPABASE_SERVICE_ROLE_KEY` | `sb_secret_...` or the legacy service role key. Server only. `/submit` and analytics fail without it |
+| `ANTHROPIC_API_KEY` | `sk-ant-...`. Server only. Without it, search uses keywords |
 
 > `NEXT_PUBLIC_BASE_URL` is used for Open Graph / social meta tags. Set it to your production URL.
 
-### 4. Deploy
+### 4. Rate limit
+
+Each uncached search is a paid Claude call. In **Vercel → Project → Firewall**, add a rate limit rule:
+path starts with `/api/`, 60 requests per minute per IP, then deny.
+
+### 5. Deploy
 
 Click **Deploy**. The build runs `npm run build`. First deploy takes ~2 min.
 
-### 5. Custom Domain (optional)
+### 6. Custom Domain (optional)
 
 Vercel → Project → Settings → Domains → Add domain.
 Update `NEXT_PUBLIC_BASE_URL` to match your custom domain.
@@ -43,19 +50,15 @@ Update `NEXT_PUBLIC_BASE_URL` to match your custom domain.
 Before going live, verify in your Supabase dashboard:
 
 ### Row Level Security
-```sql
--- places table must have a public read policy
-CREATE POLICY "Public read access"
-ON places FOR SELECT
-TO anon
-USING (active = true);
-```
+Every table must have RLS on. Only `places`, `cities` and `countries` have a public (read) policy;
+`scripts/db/schema.sql` holds all of them. The API routes write with the service role key.
 
 ### View permissions
-The `places_with_location` view should inherit the RLS of the underlying `places` table.
-If you use security-definer views, ensure the anon role can still SELECT:
+A view skips the RLS of its tables unless it is created with `security_invoker = true`, so
+`places_with_location` must have that option. The anon role then needs SELECT on the tables too:
 ```sql
 GRANT SELECT ON places_with_location TO anon;
+GRANT SELECT ON places TO anon;
 GRANT SELECT ON cities TO anon;
 GRANT SELECT ON countries TO anon;
 ```
@@ -93,3 +96,5 @@ Check these manually after each deploy:
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` | Yes | Supabase publishable (not anon/service) key |
 | `NEXT_PUBLIC_BASE_URL` | Recommended | Production base URL for OG tags |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Saves submissions and analytics events (server only) |
+| `ANTHROPIC_API_KEY` | Recommended | Claude tag extraction in search (server only) |

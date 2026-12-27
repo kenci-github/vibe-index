@@ -34,14 +34,6 @@ export const MOMENT_TAGS = [
   'after-shopping',
 ] as const
 
-export const ALL_TAGS = [...TASTE_TAGS, ...INTENT_TAGS, ...MOMENT_TAGS]
-
-export const TAG_GROUPS = [
-  { label: 'Vibe', tags: TASTE_TAGS },
-  { label: 'Intent', tags: INTENT_TAGS },
-  { label: 'Moment', tags: MOMENT_TAGS },
-] as const
-
 /** "late-night" → "late night" */
 export function tagLabel(tag: string): string {
   return tag.replace(/-/g, ' ')

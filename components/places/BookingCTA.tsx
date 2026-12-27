@@ -6,10 +6,11 @@ import { logEvent } from '@/lib/analytics/events'
 interface BookingCTAProps {
   bookingUrl: string | null
   ctaType: string | null
+  placeId: string
   placeName: string
 }
 
-export default function BookingCTA({ bookingUrl, ctaType, placeName }: BookingCTAProps) {
+export default function BookingCTA({ bookingUrl, ctaType, placeId, placeName }: BookingCTAProps) {
   if (!bookingUrl || !ctaType) return null
 
   const configs: Record<string, { href: string; label: string; icon: React.ReactNode; external: boolean }> = {
@@ -58,7 +59,7 @@ export default function BookingCTA({ bookingUrl, ctaType, placeName }: BookingCT
     <a
       href={config.href}
       {...(config.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      onClick={() => logEvent({ event_type: 'booking_cta_tapped', cta_type: ctaType })}
+      onClick={() => logEvent({ event_type: 'booking_cta_tapped', place_id: placeId, cta_type: ctaType })}
       className="inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full bg-accent-ink px-7 text-base font-semibold text-white transition-colors hover:bg-foreground"
     >
       {config.icon}

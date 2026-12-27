@@ -1,15 +1,18 @@
 import { getSessionId } from './session'
 import type { PlaceCategory, TasteTag, IntentTag, MomentTag } from '@/types'
 
-export type EventType =
-  | 'city_selected'
-  | 'tag_applied'
-  | 'search_submitted'
-  | 'listing_viewed'
-  | 'video_played'
-  | 'bookmark_tapped'
-  | 'share_tapped'
-  | 'booking_cta_tapped'
+export const EVENT_TYPES = [
+  'city_selected',
+  'tag_applied',
+  'search_submitted',
+  'listing_viewed',
+  'video_played',
+  'bookmark_tapped',
+  'share_tapped',
+  'booking_cta_tapped',
+] as const
+
+export type EventType = (typeof EVENT_TYPES)[number]
 
 export interface EventPayload {
   event_type: EventType
@@ -24,29 +27,16 @@ export interface EventPayload {
   metadata?: Record<string, unknown>
 }
 
-/**
- * Fire-and-forget dual-track event logger.
- * Posts to /api/events (always) and calls window.posthog if available.
- */
+/** Fire-and-forget: saves the event through /api/events and ignores failures. */
 export function logEvent(payload: EventPayload): void {
   if (typeof window === 'undefined') return
 
-  const sessionId = getSessionId()
-  const body = JSON.stringify({ ...payload, session_id: sessionId })
-
-  // Track 1: internal events table
   fetch('/api/events', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body,
+    body: JSON.stringify({ ...payload, session_id: getSessionId() }),
     keepalive: true,
   }).catch(() => {
     // fire-and-forget — silently ignore failures
   })
-
-  // Track 2: PostHog (if wired up)
-  const ph = (window as Window & { posthog?: { capture: (e: string, p?: object) => void } }).posthog
-  if (ph?.capture) {
-    ph.capture(payload.event_type, { ...payload, session_id: sessionId })
-  }
 }

@@ -21,11 +21,8 @@ CREATE INDEX IF NOT EXISTS place_submissions_city_idx    ON place_submissions(ci
 
 ALTER TABLE place_submissions ENABLE ROW LEVEL SECURITY;
 
--- Anon users may INSERT only; no SELECT/UPDATE/DELETE
-CREATE POLICY "anon can submit places"
-  ON place_submissions FOR INSERT
-  TO anon
-  WITH CHECK (true);
+-- No policies: only the server writes, through /api/submit with the service role key
+DROP POLICY IF EXISTS "anon can submit places" ON place_submissions;
 
 -- Verify
 SELECT COUNT(*) AS submission_count FROM place_submissions;

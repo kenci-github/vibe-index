@@ -5,8 +5,7 @@ Run all scripts in the **Supabase SQL Editor** (Dashboard → SQL Editor → New
 ## New database
 
 Run `schema.sql`, then `migrate-p8-3-taste-affinity.sql`, then restore the rows from a Supabase backup.
-The other `migrate-*` files are history: the live database already has them, except the two parts of
-`migrate-p10-1-lock-down.sql` noted below.
+The other `migrate-*` files are history: the live database already has them.
 
 ## Files
 
@@ -14,9 +13,8 @@ The other `migrate-*` files are history: the live database already has them, exc
 Every table, index, view and access rule the app uses. Update it whenever a migration changes the structure.
 
 ### `migrate-p10-1-lock-down.sql`
-Removes public write access and hides inactive places. Deploy the app first, then run it.
-On 2026-12-27 the live database got all of it except dropping the insert policies on `events` and `waitlist`:
-run the file after the deploy to finish. It is safe to re-run.
+Removes public write access and hides inactive places. Run on the live database on 2026-12-27. It is safe to re-run.
+On another database, deploy the app first: older versions write events with the public key.
 
 ### `migrate-backup.sql`
 Re-applies the full multi-city migration to a clean/restored database.
@@ -43,5 +41,5 @@ Rolls back the multi-city migration completely.
 ## Notes
 
 - The app queries `places_with_location` exclusively (never `places` directly).
-- Row Level Security: ensure `places` has a public SELECT policy for the anon role.
+- Row Level Security: every table has it on. Only `places`, `cities` and `countries` have a public policy, and it is read-only.
 - The `city` text column on `places` is kept for legacy compatibility; `city_id` is the FK used for filtering.

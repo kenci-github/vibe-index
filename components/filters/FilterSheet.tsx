@@ -66,7 +66,7 @@ export default function FilterSheet({ activeTags, onChange, resultCount }: Filte
         </button>
       </SheetTrigger>
 
-      <SheetContent side="bottom" className="filter-sheet-content flex max-h-[85dvh] flex-col rounded-t-[20px] border-0 p-0">
+      <SheetContent className="filter-sheet-content flex max-h-[85dvh] flex-col rounded-t-[20px] border-0 p-0">
         <div className="flex items-center gap-4 px-5 pb-3 pt-5">
           <SheetTitle className="font-display text-2xl font-semibold">Filters</SheetTitle>
           {count > 0 && (

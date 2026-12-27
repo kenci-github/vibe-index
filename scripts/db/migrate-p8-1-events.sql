@@ -25,14 +25,9 @@ CREATE INDEX IF NOT EXISTS events_place_id_idx   ON events(place_id);
 CREATE INDEX IF NOT EXISTS events_city_id_idx    ON events(city_id);
 CREATE INDEX IF NOT EXISTS events_created_at_idx ON events(created_at);
 
--- 3. RLS — anon can INSERT only, never SELECT/UPDATE/DELETE
+-- 3. RLS with no policies: only the server writes, through /api/events with the service role key
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "anon can insert events" ON events;
-CREATE POLICY "anon can insert events"
-  ON events FOR INSERT
-  TO anon
-  WITH CHECK (true);
 
 -- 4. Verify schema
 SELECT column_name, data_type, is_nullable

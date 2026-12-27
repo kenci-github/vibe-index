@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { Share, Check } from 'lucide-react'
 import { logEvent } from '@/lib/analytics/events'
 
-export default function ShareButton() {
+export default function ShareButton({ placeId }: { placeId: string }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   async function handleShare() {
     const url = window.location.href
-    logEvent({ event_type: 'share_tapped', metadata: { url } })
+    logEvent({ event_type: 'share_tapped', place_id: placeId, metadata: { url } })
 
     if (navigator.share) {
       try {

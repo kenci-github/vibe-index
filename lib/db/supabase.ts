@@ -43,24 +43,17 @@ export async function getCities(): Promise<(City & { country: Country })[]> {
   return (data as (City & { country: Country })[]) ?? []
 }
 
-export async function getCountries(): Promise<Country[]> {
-  const { data, error } = await supabase
-    .from('countries')
-    .select('*')
-    .order('name')
-  if (error) { console.error('getCountries error:', error); return [] }
-  return (data as Country[]) ?? []
-}
-
+/** null means no such place. Throws on an outage, so it isn't served as a 404. */
 export async function getPlaceById(id: string): Promise<Place | null> {
   const { data, error } = await supabase
     .from('places_with_location')
     .select('*')
     .eq('id', id)
     .eq('active', true)
-    .single()
-  if (error || !data) return null
-  return data as Place
+    .maybeSingle()
+  if (error?.code === '22P02') return null // the id isn't a uuid
+  if (error) throw new Error(`getPlaceById failed: ${error.message}`)
+  return data as Place | null
 }
 
 export async function getRelatedPlaces(
@@ -104,14 +97,6 @@ export async function getSameVibePlaces(
 
   const shared = (p: Place) => p.taste_tags.filter((t) => tags.includes(t)).length
   return (data as Place[]).sort((a, b) => shared(b) - shared(a)).slice(0, limit)
-}
-
-export async function getWaitlistCount(cityId: string): Promise<number> {
-  const { count } = await supabase
-    .from('waitlist')
-    .select('id', { count: 'exact', head: true })
-    .eq('city_id', cityId)
-  return count ?? 0
 }
 
 export async function getTasteAffinityPlaces(

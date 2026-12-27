@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { supabase } from '@/lib/db/supabase'
+import { CATEGORIES } from '@/lib/constants/categories'
+import { INTENT_TAGS, MOMENT_TAGS, TASTE_TAGS } from '@/lib/constants/tags'
+import { UUID_RE } from '@/lib/validation'
 import { parseVibeQuery, formatInterpretation } from '@/lib/search/keywords'
 import type { Place, TasteTag, IntentTag, MomentTag } from '@/types'
 import type { ParsedQuery } from '@/lib/search/keywords'
@@ -8,11 +11,6 @@ import type { ParsedQuery } from '@/lib/search/keywords'
 const SEARCH_CACHE = 'public, s-maxage=120, stale-while-revalidate=600'
 
 // ── Claude Haiku tag extraction ──────────────────────────────────────────────
-
-const TASTE_TAGS = ['sexy', 'cozy', 'chic', 'loud', 'dim', 'kinetic', 'earthy', 'elegant', 'stylish', 'playful', 'intimate']
-const INTENT_TAGS = ['date', 'solo', 'group', 'chill', 'brunch', 'spa', 'manicure', 'dessert', 'late-night', 'girls-night', 'solo-reset']
-const MOMENT_TAGS = ['before-dinner', 'rainy-day', 'late-night', 'sunday-morning', 'after-shopping']
-const CATEGORIES = ['food', 'drink', 'cafe', 'spa', 'wellness', 'hair', 'nails', 'dental', 'fitness', 'nightlife', 'shopping', 'experience']
 
 const EXTRACT_TOOL: Anthropic.Tool = {
   name: 'extract_vibe_tags',
@@ -37,7 +35,7 @@ const EXTRACT_TOOL: Anthropic.Tool = {
       },
       category: {
         type: 'string',
-        enum: [...CATEGORIES, 'null'],
+        enum: [...CATEGORIES.map((c) => c.value), 'null'],
         description: 'Primary category of place, or "null" if no specific category',
       },
       is_quiet: {
@@ -67,7 +65,7 @@ async function extractWithHaiku(query: string): Promise<ParsedQuery | null> {
   if (!apiKey) return null
 
   try {
-    const client = new Anthropic({ apiKey })
+    const client = new Anthropic({ apiKey, timeout: 4000, maxRetries: 0 }) // slower than this, keywords answer instead
 
     const response = await client.messages.create({
       model: 'claude-haiku-4-5',
@@ -140,26 +138,25 @@ function rank(places: Place[], parsed: ParsedQuery, query: string): Place[] {
 
 // ── Route handler ─────────────────────────────────────────────────────────────
 
-export async function POST(req: NextRequest) {
-  let body: { query?: string; city_id?: string }
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
-  }
+// GET, because the CDN never caches POST and each miss is a paid Claude call
+export async function GET(req: NextRequest) {
+  const query = (req.nextUrl.searchParams.get('q') ?? '').trim()
+  const city_id = req.nextUrl.searchParams.get('city_id')
 
-  const { query, city_id } = body
-
-  if (typeof query !== 'string' || !query.trim()) {
+  if (!query) {
     return NextResponse.json({ error: 'Query required' }, { status: 400 })
   }
 
-  if (query.trim().length > 200) {
+  if (query.length > 200) {
     return NextResponse.json({ error: 'Query too long' }, { status: 400 })
   }
 
+  if (city_id && !UUID_RE.test(city_id)) {
+    return NextResponse.json({ error: 'Invalid city' }, { status: 400 })
+  }
+
   // Try Claude Haiku first, fall back to keyword engine
-  const haikuResult = await extractWithHaiku(query.trim())
+  const haikuResult = await extractWithHaiku(query)
   const parsed: ParsedQuery = haikuResult ?? parseVibeQuery(query)
   const usedAi = haikuResult !== null
 
@@ -192,8 +189,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Search failed' }, { status: 500 })
   }
 
-  const results = rank((data as Place[]) ?? [], parsed, query.trim())
+  const results = rank((data as Place[]) ?? [], parsed, query)
   const interpreted_as = hasFilters ? formatInterpretation(parsed) : null
+
+  // Claude slow or down is temporary: don't let the CDN repeat the keyword answer to everyone
+  const aiFailed = !usedAi && Boolean(process.env.ANTHROPIC_API_KEY)
 
   return NextResponse.json(
     {
@@ -209,6 +209,6 @@ export async function POST(req: NextRequest) {
         used_ai:          usedAi,
       },
     },
-    { headers: { 'Cache-Control': SEARCH_CACHE } }
+    { headers: { 'Cache-Control': aiFailed ? 'no-store' : SEARCH_CACHE } }
   )
 }

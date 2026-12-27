@@ -9,16 +9,17 @@ import { parseVideo } from '@/lib/video'
 interface VideoEmbedProps {
   url: string
   thumbnail: string | null
+  placeId: string
   placeName: string
 }
 
-export default function VideoEmbed({ url, thumbnail, placeName }: VideoEmbedProps) {
+export default function VideoEmbed({ url, thumbnail, placeId, placeName }: VideoEmbedProps) {
   const [playing, setPlaying] = useState(false)
   const embedUrl = parseVideo(url)
 
   function handlePlay() {
     setPlaying(true)
-    logEvent({ event_type: 'video_played', metadata: { url } })
+    logEvent({ event_type: 'video_played', place_id: placeId, metadata: { url } })
   }
 
   const discClass = 'flex min-h-14 items-center gap-2.5 rounded-full bg-white px-6 text-[15px] font-semibold text-foreground'

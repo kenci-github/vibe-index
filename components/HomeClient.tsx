@@ -85,12 +85,8 @@ export default function HomeClient({ cities, initial, initialHref }: HomeClientP
     if (!isSearching) return
     const controller = new AbortController()
     logEvent({ event_type: 'search_submitted', search_query: query, city_id: cityId ?? undefined })
-    fetch('/api/search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, city_id: cityId }),
-      signal: controller.signal,
-    })
+    const params = new URLSearchParams({ q: query, ...(cityId && { city_id: cityId }) })
+    fetch(`/api/search?${params}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`Search failed: ${res.status}`)
         const data = await res.json()

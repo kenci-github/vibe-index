@@ -12,6 +12,7 @@ export const KEYWORD_MAP: Record<string, {
   'cozy':            { taste_tags: ['cozy', 'intimate'] },
   'quiet':           { taste_tags: [] },  // handled as negative filter (is_quiet flag)
   'dim':             { taste_tags: ['dim'] },
+  'dimly':           { taste_tags: ['dim'] },
   'bright':          { taste_tags: ['kinetic'] },
   'elegant':         { taste_tags: ['elegant', 'chic'] },
   'chic':            { taste_tags: ['chic', 'stylish'] },
@@ -46,6 +47,7 @@ export const KEYWORD_MAP: Record<string, {
   'brunch':          { intent_tags: ['brunch'], category: 'food' },
   'breakfast':       { intent_tags: ['brunch'], category: 'cafe' },
   'coffee':          { intent_tags: ['solo', 'chill'], taste_tags: ['cozy'], category: 'cafe' },
+  'coffeeshop':      { intent_tags: ['solo', 'chill'], taste_tags: ['cozy'], category: 'cafe' },
   'work':            { intent_tags: ['solo'], taste_tags: ['cozy'], category: 'cafe' },
   'working':         { intent_tags: ['solo'], taste_tags: ['cozy'], category: 'cafe' },
   'spa':             { intent_tags: ['spa'], category: 'spa' },
@@ -58,6 +60,7 @@ export const KEYWORD_MAP: Record<string, {
   'sweet':           { intent_tags: ['dessert'] },
   'chill':           { intent_tags: ['chill'], taste_tags: ['cozy'] },
   'relax':           { intent_tags: ['chill', 'solo-reset'] },
+  'relaxing':        { intent_tags: ['chill', 'solo-reset'] },
   'reset':           { intent_tags: ['solo-reset'] },
   'recharge':        { intent_tags: ['solo-reset'] },
   'late':            { intent_tags: ['late-night'], moment_tags: ['late-night'] },
@@ -83,6 +86,7 @@ export const KEYWORD_MAP: Record<string, {
   'workout':         { category: 'fitness' },
   'hair':            { category: 'hair' },
   'haircut':         { category: 'hair' },
+  'hairdresser':     { category: 'hair' },
   'shopping':        { category: 'shopping' },
 
   // ── Moment (multi-word first) ───────────────────────────────────────────────
@@ -107,8 +111,10 @@ export interface ParsedQuery {
   raw_query: string
 }
 
-// Pre-computed once at module load — sort order is static
-const SORTED_KEYS = Object.keys(KEYWORD_MAP).sort((a, b) => b.length - a.length)
+// Longest first. Whole words with an optional plural, so "spacious" isn't "spa" and "chair" isn't "hair"
+const KEYWORDS = Object.keys(KEYWORD_MAP)
+  .sort((a, b) => b.length - a.length)
+  .map((keyword) => ({ keyword, pattern: new RegExp(`(?<![\\p{L}\\p{N}])${keyword}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u') }))
 
 export function parseVibeQuery(query: string): ParsedQuery {
   const lower = query.toLowerCase().trim()
@@ -128,8 +134,8 @@ export function parseVibeQuery(query: string): ParsedQuery {
     result.matched_keywords.push('quiet')
   }
 
-  for (const keyword of SORTED_KEYS) {
-    if (lower.includes(keyword)) {
+  for (const { keyword, pattern } of KEYWORDS) {
+    if (pattern.test(lower)) {
       const mapping = KEYWORD_MAP[keyword]
       if (mapping.taste_tags)  result.taste_tags  = [...new Set([...result.taste_tags,  ...mapping.taste_tags  as TasteTag[]])]
       if (mapping.intent_tags) result.intent_tags = [...new Set([...result.intent_tags, ...mapping.intent_tags as IntentTag[]])]
@@ -138,6 +144,9 @@ export function parseVibeQuery(query: string): ParsedQuery {
       result.matched_keywords.push(keyword)
     }
   }
+
+  // "not too loud" and "quiet bar" would otherwise ask for the noise they rule out
+  if (result.is_quiet) result.taste_tags = result.taste_tags.filter((t) => t !== 'loud' && t !== 'kinetic')
 
   result.matched_keywords = [...new Set(result.matched_keywords)]
   return result

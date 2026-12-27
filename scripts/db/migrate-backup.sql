@@ -59,7 +59,7 @@ FROM cities c
 WHERE lower(p.city) = lower(c.name);
 
 -- 7. Recreate the places_with_location view
-CREATE OR REPLACE VIEW places_with_location AS
+CREATE OR REPLACE VIEW places_with_location WITH (security_invoker = true) AS
 SELECT
   p.*,
   ci.name  AS city_name,

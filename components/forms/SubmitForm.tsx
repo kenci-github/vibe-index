@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import CitySelector from '@/components/filters/CitySelector'
+import { EMAIL_RE, isSocialUrl, parseUrl } from '@/lib/validation'
 import type { City, Country } from '@/types'
 
 interface SubmitFormProps {
@@ -13,18 +14,6 @@ const inputClass =
   'min-h-[52px] w-full rounded-xl border border-border bg-white px-4 py-3 text-base text-foreground placeholder:text-warm-gray-mid transition-colors aria-[invalid=true]:border-red-700'
 const labelClass = 'mb-2 block text-[15px] font-semibold'
 const hintClass = 'font-normal text-warm-gray-mid'
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const SOCIAL_HOST_RE = /(^|\.)(tiktok\.com|instagram\.com|youtube\.com)$|^youtu\.be$/
-
-function parseUrl(raw: string): URL | null {
-  try {
-    const url = new URL(raw)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
-  } catch {
-    return null
-  }
-}
 
 // In page order, so the first invalid field can take focus
 const FIELDS = ['placeName', 'cityId', 'bookingUrl', 'socialUrl', 'email'] as const
@@ -53,7 +42,7 @@ export default function SubmitForm({ cities }: SubmitFormProps) {
     if (!placeName.trim()) errs.placeName = 'Add the name of the place'
     if (!cityId) errs.cityId = 'Choose a city'
     if (bookingUrl.trim() && !parseUrl(bookingUrl.trim())) errs.bookingUrl = 'Use a full link, starting with https://'
-    if (socialUrl.trim() && !SOCIAL_HOST_RE.test(parseUrl(socialUrl.trim())?.hostname ?? '')) {
+    if (socialUrl.trim() && !isSocialUrl(socialUrl.trim())) {
       errs.socialUrl = 'Use a full TikTok, Instagram or YouTube link'
     }
     if (!EMAIL_RE.test(email.trim())) errs.email = 'Add an email address, like you@example.com'

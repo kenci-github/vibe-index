@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS places_category_idx ON places(category);
 
 -- 4. Refresh places_with_location view to expose category
 DROP VIEW IF EXISTS places_with_location;
-CREATE VIEW places_with_location AS
+CREATE VIEW places_with_location WITH (security_invoker = true) AS
   SELECT
     p.*,
     ci.name           AS city_name,

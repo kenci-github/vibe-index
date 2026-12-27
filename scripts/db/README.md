@@ -2,7 +2,21 @@
 
 Run all scripts in the **Supabase SQL Editor** (Dashboard → SQL Editor → New Query).
 
+## New database
+
+Run `schema.sql`, then `migrate-p8-3-taste-affinity.sql`, then restore the rows from a Supabase backup.
+The other `migrate-*` files are history: the live database already has them, except the two parts of
+`migrate-p10-1-lock-down.sql` noted below.
+
 ## Files
+
+### `schema.sql`
+Every table, index, view and access rule the app uses. Update it whenever a migration changes the structure.
+
+### `migrate-p10-1-lock-down.sql`
+Removes public write access and hides inactive places. Deploy the app first, then run it.
+On 2026-12-27 the live database got all of it except dropping the insert policies on `events` and `waitlist`:
+run the file after the deploy to finish. It is safe to re-run.
 
 ### `migrate-backup.sql`
 Re-applies the full multi-city migration to a clean/restored database.

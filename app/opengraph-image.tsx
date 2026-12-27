@@ -20,7 +20,7 @@ export default function OGImage() {
       {/* Logo mark */}
       <div
         style={{
-          background: '#FF4D4D',
+          background: '#C4622D',
           width: 100,
           height: 100,
           borderRadius: 22,
@@ -61,7 +61,7 @@ export default function OGImage() {
         >
           Vibe
         </span>
-        <span style={{ fontSize: 72, fontWeight: 800, color: '#FF4D4D', fontFamily: 'sans-serif' }}>
+        <span style={{ fontSize: 72, fontWeight: 800, color: '#C4622D', fontFamily: 'sans-serif' }}>
           .
         </span>
       </div>

@@ -1,3 +1,6 @@
+import type { CATEGORIES } from '@/lib/constants/categories'
+import type { INTENT_TAGS, MOMENT_TAGS, TASTE_TAGS } from '@/lib/constants/tags'
+
 export type Country = {
   id: string
   name: string
@@ -13,54 +16,11 @@ export type City = {
   country?: Country
 }
 
-export type TasteTag =
-  | 'sexy'
-  | 'cozy'
-  | 'chic'
-  | 'loud'
-  | 'dim'
-  | 'kinetic'
-  | 'earthy'
-  | 'elegant'
-  | 'stylish'
-  | 'playful'
-  | 'intimate'
-
-export type IntentTag =
-  | 'date'
-  | 'solo'
-  | 'group'
-  | 'chill'
-  | 'brunch'
-  | 'spa'
-  | 'manicure'
-  | 'dessert'
-  | 'late-night'
-  | 'girls-night'
-  | 'solo-reset'
-
-export type PlaceCategory =
-  | 'food'
-  | 'drink'
-  | 'cafe'
-  | 'spa'
-  | 'wellness'
-  | 'hair'
-  | 'nails'
-  | 'dental'
-  | 'fitness'
-  | 'nightlife'
-  | 'shopping'
-  | 'experience'
-
+export type TasteTag = (typeof TASTE_TAGS)[number]
+export type IntentTag = (typeof INTENT_TAGS)[number]
+export type MomentTag = (typeof MOMENT_TAGS)[number]
+export type PlaceCategory = (typeof CATEGORIES)[number]['value']
 export type CategoryFilter = PlaceCategory | 'all'
-
-export type MomentTag =
-  | 'before-dinner'
-  | 'rainy-day'
-  | 'late-night'
-  | 'sunday-morning'
-  | 'after-shopping'
 
 export type TagType = 'taste' | 'intent' | 'moment'
 
@@ -98,18 +58,4 @@ export type ActiveFilters = {
   intentTags: IntentTag[]
   momentTags: MomentTag[]
   category: CategoryFilter
-}
-
-export type SubmissionStatus = 'pending' | 'approved' | 'rejected'
-
-export type PlaceSubmission = {
-  id: string
-  place_name: string
-  city_id: string | null
-  vibe_description: string | null
-  booking_url: string | null
-  social_url: string | null
-  submitter_email: string
-  status: SubmissionStatus
-  created_at: string
 }

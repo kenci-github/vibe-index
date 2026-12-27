@@ -79,3 +79,4 @@
 
 ### Removed
 - Placeholder map (positions were invented), the Sort pill (did nothing), `StarRating`, `ActiveFilterBanner`
+- Unused code: `/api/oembed`, `/api/cities`, `TagFilter`, `HScrollRow`, `ui/button`, `ui/badge`, `@radix-ui/react-slot`

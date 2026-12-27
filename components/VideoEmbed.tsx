@@ -14,7 +14,7 @@ interface VideoEmbedProps {
 
 export default function VideoEmbed({ url, thumbnail, placeName }: VideoEmbedProps) {
   const [playing, setPlaying] = useState(false)
-  const video = parseVideo(url)
+  const embedUrl = parseVideo(url)
 
   function handlePlay() {
     setPlaying(true)
@@ -25,9 +25,9 @@ export default function VideoEmbed({ url, thumbnail, placeName }: VideoEmbedProp
 
   return (
     <div className="relative mx-auto aspect-[9/16] w-full max-w-[400px] overflow-hidden rounded-2xl bg-foreground">
-      {playing && video ? (
+      {playing && embedUrl ? (
         <iframe
-          src={video.embedUrl}
+          src={embedUrl}
           title={`Video of ${placeName}`}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
@@ -37,7 +37,7 @@ export default function VideoEmbed({ url, thumbnail, placeName }: VideoEmbedProp
         <>
           <PlaceImage src={thumbnail} alt="" name={placeName} sizes="400px" className="object-cover" />
           <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-            {video ? (
+            {embedUrl ? (
               <button type="button" onClick={handlePlay} className={discClass}>
                 <Play className="h-5 w-5 fill-accent text-accent" aria-hidden="true" />
                 Play video

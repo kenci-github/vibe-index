@@ -166,7 +166,7 @@ test('Clicking a tag filter updates URL search params', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle', timeout: 30_000 })
   await waitForPlacesLoaded(page)
 
-  // The TagFilter renders tag buttons with aria-pressed.
+  // The filters render tag buttons with aria-pressed.
   // Find the first non-active tag button in the filter bar (exclude "Clear").
   const tagButton = page
     .locator('button[aria-pressed="false"]')

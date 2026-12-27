@@ -42,9 +42,8 @@ NEXT_PUBLIC_BASE_URL=                           ← production URL for OG tags (
 /components/CitySelector.tsx — bottom sheet city picker (mobile) / select (desktop)
 /components/HomeClient.tsx   — client home: city + tag filter state, fetches places
 /components/PlaceCard.tsx    — main card component
-/components/TagFilter.tsx    — horizontal scrollable tag bar (ActiveFilters props)
 /components/BottomNav.tsx    — bottom tab navigation
-/components/VideoEmbed.tsx   — lazy oEmbed video embed (TikTok/IG/YouTube) [to build]
+/components/VideoEmbed.tsx   — lazy video embed (TikTok/IG/YouTube) [to build]
 /components/BookingCTA.tsx   — booking/contact CTA button variants [to build]
 /scripts/db/                 — migration, restore, and backup SQL scripts
 
@@ -98,8 +97,8 @@ cta_type enum values and behaviour:
 ## Video Embeds
 - VideoEmbed.tsx handles TikTok, Instagram Reels, YouTube Shorts
 - Default state: thumbnail image + play button overlay (no iframe loaded)
-- On play tap: inject oEmbed iframe, remove overlay
-- oEmbed calls proxied through app/api/oembed/route.ts to avoid CORS
+- On play tap: load the platform's player iframe, remove overlay
+- lib/video.ts turns a video link into the platform's player URL; other links open externally
 - Always reserve aspect-ratio: 9/16 container to prevent layout shift
 
 ## localStorage Keys
@@ -124,7 +123,7 @@ Auth is deferred — add only when cloud-sync of saves is needed.
 
 ## Build Priority (next sessions)
 P0 — build now:
-1. VideoEmbed.tsx + app/api/oembed/route.ts
+1. VideoEmbed.tsx + lib/video.ts
 2. BookingCTA.tsx + add booking_url/cta_type to Supabase places table
 3. Load-more pagination in HomeClient
 4. Dynamic generateMetadata() per listing in app/place/[id]/page.tsx

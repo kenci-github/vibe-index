@@ -29,13 +29,11 @@ app/
 components/
   BottomNav.tsx       Fixed bottom nav (Discover / Saved), usePathname
   BookmarkButton.tsx  Client toggle, reads/writes localStorage
-  HomeClient.tsx      Client wrapper — TagFilter + PlaceCard grid, URL param sync
+  HomeClient.tsx      Client wrapper — filters + PlaceCard grid, URL param sync
   PlaceCard.tsx       Server component — thumbnail, name, tags, BookmarkButton
   ShareButton.tsx     Client — navigator.share or clipboard copy
-  TagFilter.tsx       Client — horizontal pill scroller, grouped by category
   ui/
-    badge.tsx         shadcn Badge primitive
-    button.tsx        shadcn Button primitive
+    sheet.tsx         Bottom sheet (Radix Dialog)
 
 lib/
   bookmarks.ts        getBookmarkIds / isBookmarked / toggleBookmark

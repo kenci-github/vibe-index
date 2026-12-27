@@ -27,12 +27,13 @@ In **Vercel → Project → Settings → Environment Variables**, add:
 | `SUPABASE_SERVICE_ROLE_KEY` | `sb_secret_...` or the legacy service role key. Server only. `/submit` and analytics fail without it |
 | `ANTHROPIC_API_KEY` | `sk-ant-...`. Server only. Without it, search uses keywords |
 
-> `NEXT_PUBLIC_BASE_URL` is used for Open Graph / social meta tags. Set it to your production URL.
+> `NEXT_PUBLIC_BASE_URL` is used for the sitemap, `robots.txt` and social meta tags. Set it to your production URL.
+> Without it, they all point to `https://vibeindex.app`.
 
 ### 4. Rate limit
 
 Each uncached search is a paid Claude call. In **Vercel → Project → Firewall**, add a rate limit rule:
-path starts with `/api/`, 60 requests per minute per IP, then deny.
+path starts with `/api/`, 100 requests per minute per IP, then deny.
 
 ### 5. Deploy
 
@@ -95,6 +96,6 @@ Check these manually after each deploy:
 |----------|----------|-------------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` | Yes | Supabase publishable (not anon/service) key |
-| `NEXT_PUBLIC_BASE_URL` | Recommended | Production base URL for OG tags |
+| `NEXT_PUBLIC_BASE_URL` | Yes | Production base URL for the sitemap, `robots.txt` and OG tags |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Saves submissions and analytics events (server only) |
 | `ANTHROPIC_API_KEY` | Recommended | Claude tag extraction in search (server only) |

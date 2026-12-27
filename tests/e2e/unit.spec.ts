@@ -14,6 +14,13 @@ test('keyword search matches whole words only', () => {
   expect(parseVibeQuery('hairdressers').category).toBe('hair')
   expect(parseVibeQuery('brunches').intent_tags).toEqual(['brunch'])
   expect(parseVibeQuery('coffeeshop').category).toBe('cafe')
+  for (const q of ['cocktail', 'cocktails', 'drink with a friend', 'cosy pub']) {
+    expect(parseVibeQuery(q).category, q).toBe('drink')
+  }
+  expect(parseVibeQuery('drink with a friend').intent_tags).toEqual(['group'])
+  expect(parseVibeQuery('cosy pub').taste_tags).toContain('cozy')
+  expect(parseVibeQuery('nail salon').category).toBe('nails')
+  expect(parseVibeQuery('oyster').category).toBe('food')
 })
 
 test('a quiet search never asks for loud places', () => {
@@ -52,4 +59,74 @@ test('getPlaceById tells a missing place from an outage', async () => {
   } finally {
     globalThis.fetch = realFetch
   }
+})
+
+/** Runs `run` with fake env values and a fake network, then restores both. */
+async function withFakes(env: Record<string, string>, fakeFetch: typeof fetch, run: () => Promise<void>) {
+  const realEnv = { ...process.env }
+  const realFetch = globalThis.fetch
+  Object.assign(process.env, { NEXT_PUBLIC_SUPABASE_URL: 'http://localhost', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: 'test' }, env)
+  globalThis.fetch = fakeFetch
+  try {
+    await run()
+  } finally {
+    globalThis.fetch = realFetch
+    process.env = realEnv
+  }
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+test('events API stores the cleaned event with the service role key', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { POST } = require('../../app/api/events/route') as typeof import('../../app/api/events/route')
+  const place_id = '0cdc7ae9-215c-448c-949e-0d470c1bd9ba'
+  let stored: unknown
+  let key: string | null = null
+  const fakeFetch: typeof fetch = async (_url, init) => {
+    stored = JSON.parse(String(init?.body))
+    key = new Headers(init?.headers).get('apikey')
+    return new Response(null, { status: 201 })
+  }
+  await withFakes({ SUPABASE_SERVICE_ROLE_KEY: 'service-test' }, fakeFetch, async () => {
+    const res = await POST(new Request('http://localhost/api/events', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: 's1', event_type: 'listing_viewed', place_id, city_id: 'not-a-uuid', category: 'cafe',
+        taste_tags: ['cozy', 'made-up'], search_query: 'x'.repeat(300), metadata: { saved: true }, id: 'ignored',
+      }),
+    }))
+    expect(res.status).toBe(200)
+  })
+  expect(key).toBe('service-test')
+  expect(stored).toEqual({
+    session_id: 's1', event_type: 'listing_viewed', place_id, city_id: null, category: 'cafe',
+    taste_tags: ['cozy'], intent_tags: null, moment_tags: null,
+    search_query: 'x'.repeat(200), cta_type: null, metadata: { saved: true },
+  })
+})
+
+test('a search is cached, unless Claude failed to answer it', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { NextRequest } = require('next/server') as typeof import('next/server')
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { GET } = require('../../app/api/search/route') as typeof import('../../app/api/search/route')
+  const search = async (claude: () => Response) => {
+    let result = { cache: '' as string | null, ai: false }
+    await withFakes(
+      { ANTHROPIC_API_KEY: 'test' },
+      async (url) => (String(url instanceof Request ? url.url : url).includes('anthropic.com') ? claude() : json([])),
+      async () => {
+        const res = await GET(new NextRequest('http://localhost/api/search?q=cozy'))
+        result = { cache: res.headers.get('cache-control'), ai: (await res.json()).extracted.used_ai }
+      }
+    )
+    return result
+  }
+  const input = { taste_tags: ['cozy'], intent_tags: [], moment_tags: [], category: 'null', is_quiet: false }
+  const answer = { type: 'message', role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'extract_vibe_tags', input }] }
+
+  expect(await search(() => json(answer))).toEqual({ cache: expect.stringContaining('s-maxage'), ai: true })
+  expect(await search(() => json({ error: { message: 'down' } }, 500))).toEqual({ cache: 'no-store', ai: false })
 })

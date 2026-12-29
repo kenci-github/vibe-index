@@ -146,7 +146,7 @@
 - CI runs every spec, including the new `analytics.spec.ts`
 
 ### Added
-- `scripts/db/migrate-p10-2-revoke-writes.sql`: takes write rights away from the public key. Not yet run on the live database
+- `scripts/db/migrate-p10-2-revoke-writes.sql`: takes write rights away from the public key. Run on the live database on 2026-12-29
 
 ### Removed
 - `restore.sql` and `migrate-backup.sql`: running them would have dropped live city data

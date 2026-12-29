@@ -5,8 +5,7 @@ Run all scripts in the **Supabase SQL Editor** (Dashboard → SQL Editor → New
 ## New database
 
 Run `schema.sql`, then `migrate-p8-3-taste-affinity.sql`, then restore the rows from a Supabase backup.
-The other `migrate-*` files are history: the live database already has them, except
-`migrate-p10-2-revoke-writes.sql`, which still has to run there.
+The other `migrate-*` files are history: the live database already has them.
 
 ## Files
 
@@ -19,7 +18,7 @@ On another database, deploy the app first: older versions write events with the 
 
 ### `migrate-p10-2-revoke-writes.sql`
 Removes the public key's insert, update and delete rights on every table, now and for new tables.
-Not yet run on the live database. It is safe to re-run.
+Run on the live database on 2026-12-29. It is safe to re-run.
 
 ## Notes
 

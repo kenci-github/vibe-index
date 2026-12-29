@@ -106,10 +106,27 @@ async function extractWithHaiku(query: string): Promise<ParsedQuery | null> {
 
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
-/** Places named in the query first, then best tag overlap. */
-function rank(places: Place[], parsed: ParsedQuery, query: string): Place[] {
+/** Folded words between single spaces, so `includes` on two of these matches whole words only. */
+const words = (text: string) => ` ${fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+
+const CITY_NICKNAMES: Record<string, string[]> = {
+  'New York City': ['new york', 'nyc'],
+  'Mexico City': ['mexico', 'cdmx'],
+  'Rio de Janeiro': ['rio'],
+}
+
+/** Places named in the query first, then best tag overlap. A city named in the query limits the tag matches to it. */
+function rank(allPlaces: Place[], parsed: ParsedQuery, query: string): Place[] {
   const needle = fold(query)
-  const named = needle.length >= 3 ? places.filter((p) => fold(p.name).includes(needle)) : []
+  const queryWords = words(query)
+  const named = allPlaces.filter(
+    (p) => (needle.length >= 3 && fold(p.name).includes(needle)) || queryWords.includes(words(p.name))
+  )
+
+  const inCity = allPlaces.filter((p) =>
+    [p.city_name, ...(CITY_NICKNAMES[p.city_name] ?? [])].some((name) => queryWords.includes(words(name)))
+  )
+  const places = inCity.length ? inCity : allPlaces
 
   const wantsTags = parsed.taste_tags.length + parsed.intent_tags.length + parsed.moment_tags.length > 0
   const score = (p: Place) =>
@@ -119,8 +136,10 @@ function rank(places: Place[], parsed: ParsedQuery, query: string): Place[] {
 
   let matches: Place[]
   if (!wantsTags && !parsed.category && !parsed.is_quiet) {
-    // Nothing recognised as a vibe: look for the words themselves
-    matches = places.filter((p) => fold([p.neighbourhood, p.city_name, p.description].join(' ')).includes(needle))
+    // Nothing recognised as a vibe: show the named city, or look for the words themselves
+    matches = inCity.length
+      ? inCity
+      : places.filter((p) => fold([p.neighbourhood, p.city_name, p.description].join(' ')).includes(needle))
   } else {
     matches = places
       .map((place) => ({ place, score: score(place) }))

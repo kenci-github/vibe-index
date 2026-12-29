@@ -128,3 +128,26 @@
 
 ### Removed
 - Duplicate check in `/api/submit` that could never run
+
+---
+
+## Audit fixes, round 2 (2026-12-27)
+
+### Fixed
+- "DM on Instagram" opened a broken address when `booking_url` held a full link
+- Search ignored a city in the query: "cozy bar in Berlin" now shows Berlin only
+- Search lost a named place when the query had other words, like "Bar Basso Milan"
+- `/api/submit` and the submit form reject links over 2,000 characters
+- Browser tests no longer write to the live `events` table
+- A search is logged once, on submit; `tag_applied` is logged only when a tag is added
+
+### Changed
+- Place pages are cached for an hour, so an edit in the database can take that long to show
+- CI runs every spec, including the new `analytics.spec.ts`
+
+### Added
+- `scripts/db/migrate-p10-2-revoke-writes.sql`: takes write rights away from the public key. Not yet run on the live database
+
+### Removed
+- `restore.sql` and `migrate-backup.sql`: running them would have dropped live city data
+- `visual-verify` and `design-check` specs, which mostly took screenshots

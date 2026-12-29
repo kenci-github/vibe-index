@@ -87,10 +87,11 @@ User changes a filter
 
 User searches
 └── URL becomes /?q=...
+    ├── the search form logs search_submitted, so Back or a reload does not log again
     └── GET /api/search?q=&city_id= → ranked places
 
 User opens a place
-└── app/place/[id]/page.tsx (Server Component)
+└── app/place/[id]/page.tsx (Server Component), built on the first visit and reused for an hour
     ├── getPlaceById(id) — null gives a 404; an outage throws to error.tsx
     ├── getRelatedPlaces, getSameVibePlaces, getTasteAffinityPlaces in parallel
     └── PlaceViewTracker logs listing_viewed

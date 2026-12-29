@@ -29,7 +29,8 @@ export interface EventPayload {
 
 /** Fire-and-forget: saves the event through /api/events and ignores failures. */
 export function logEvent(payload: EventPayload): void {
-  if (typeof window === 'undefined') return
+  // Automated browsers, like Playwright, would fill the live data with test events
+  if (typeof window === 'undefined' || navigator.webdriver) return
 
   fetch('/api/events', {
     method: 'POST',

@@ -15,6 +15,10 @@ import { categoryLabel } from '@/lib/constants/categories'
 import { tagLabel } from '@/lib/constants/tags'
 import type { Metadata } from 'next'
 
+// Each page is built on its first visit, then reused for an hour
+export const revalidate = 3600
+export const generateStaticParams = () => []
+
 interface PlacePageProps {
   params: Promise<{ id: string }>
 }

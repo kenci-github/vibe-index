@@ -84,7 +84,6 @@ export default function HomeClient({ cities, initial, initialHref }: HomeClientP
   useEffect(() => {
     if (!isSearching) return
     const controller = new AbortController()
-    logEvent({ event_type: 'search_submitted', search_query: query, city_id: cityId ?? undefined })
     const params = new URLSearchParams({ q: query, ...(cityId && { city_id: cityId }) })
     fetch(`/api/search?${params}`, { signal: controller.signal })
       .then(async (res) => {
@@ -126,7 +125,11 @@ export default function HomeClient({ cities, initial, initialHref }: HomeClientP
 
   // Changing a filter while searching leaves the search: the two don't combine
   function applyFilters(next: ActiveFilters) {
-    if (countTags(next) > 0) {
+    const addsTag =
+      next.tasteTags.some((t) => !filters.tasteTags.includes(t)) ||
+      next.intentTags.some((t) => !filters.intentTags.includes(t)) ||
+      next.momentTags.some((t) => !filters.momentTags.includes(t))
+    if (addsTag) {
       logEvent({
         event_type: 'tag_applied',
         city_id: cityId ?? undefined,
@@ -138,7 +141,11 @@ export default function HomeClient({ cities, initial, initialHref }: HomeClientP
     setUrl(filtersHref(next))
   }
 
-  const runSearch = (q: string) => setUrl(`/?q=${encodeURIComponent(q)}`)
+  // Logged here, not where the search runs: Back, a reload or a new city runs it again
+  function runSearch(q: string) {
+    logEvent({ event_type: 'search_submitted', search_query: q, city_id: cityId ?? undefined })
+    setUrl(`/?q=${encodeURIComponent(q)}`)
+  }
   const clearSearch = () => setUrl('/')
   const clearFilters = () => applyFilters(clearedFilters(filters))
 

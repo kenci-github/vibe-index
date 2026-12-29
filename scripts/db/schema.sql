@@ -1,5 +1,5 @@
 -- Full schema for an empty Supabase project, taken from the live database on 2026-12-27
--- with migrate-p10-1-lock-down.sql applied. Structure only: restore rows from a Supabase backup.
+-- with migrate-p10-1-lock-down.sql and migrate-p10-2-revoke-writes.sql applied. Structure only: restore rows from a Supabase backup.
 -- After this, run migrate-p8-3-taste-affinity.sql.
 
 BEGIN;
@@ -121,6 +121,9 @@ CREATE POLICY "Public can read cities"        ON cities    FOR SELECT USING (tru
 CREATE POLICY "Public can read active places" ON places    FOR SELECT USING (active = true);
 
 GRANT SELECT ON countries, cities, places, places_with_location TO anon, authenticated;
+-- Supabase may grant the public key write rights by default; row security should not be the only lock
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLES FROM anon, authenticated;
 -- Newer Supabase projects may not grant this by default; the API routes need it
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
 

@@ -105,6 +105,7 @@ category:    food, drink, cafe, spa, wellness, hair, nails, dental, fitness, nig
 - `GET /api/search?q=&city_id=` — GET so the CDN can cache it
 - Claude Haiku extracts tags; if it takes over 4 seconds, fails or has no API key, lib/search/keywords.ts does it instead
 - Results: places named in the query first, then by number of matching tags, 20 at most
+- A city named in the query limits the tag matches to that city (nicknames: `CITY_NICKNAMES` in the route)
 
 ## Pagination
 - Supabase `.range(offset, offset + limit - 1)` — 20 places per page (`PAGE_SIZE` in lib/filters.ts)
@@ -119,7 +120,7 @@ cta_type enum values and behaviour:
 - `fresha`     → fresha.com/... link
 - `website`    → generic external link
 - `phone`      → tel: link; booking_url holds the number
-- `instagram`  → instagram.com/{handle}; booking_url holds the handle
+- `instagram`  → instagram.com/{handle}; booking_url holds the handle or a full link
 
 ## Video Embeds
 - VideoEmbed.tsx handles TikTok, Instagram Reels, YouTube Shorts

@@ -10,7 +10,7 @@
  *
  * Viewport: 390px wide (iPhone 14) — mobile-first primary target.
  * No auth, no ratings/stars UI expected.
- * localStorage used for bookmarks and city — cleared before each test.
+ * localStorage used for bookmarks and city — Playwright starts every test with it empty.
  */
 
 import { test, expect, Page } from '@playwright/test'
@@ -40,20 +40,6 @@ async function waitForPlacesLoaded(page: Page) {
 async function countPlaceCards(page: Page): Promise<number> {
   return page.locator('a[href^="/place/"]').count()
 }
-
-// ---------------------------------------------------------------------------
-// Test setup — clear localStorage before each test so city state doesn't
-// bleed between runs (HomeClient reads `vibe-index-city` on mount).
-// ---------------------------------------------------------------------------
-test.beforeEach(async ({ page }) => {
-  // We must navigate somewhere first before we can access localStorage.
-  // Use a lightweight fetch to prime the browser context, then clear storage.
-  await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await page.evaluate(() => {
-    localStorage.removeItem('vibe-index-city')
-    localStorage.removeItem('vibe_bookmarks')
-  })
-})
 
 // ---------------------------------------------------------------------------
 // TEST 1: BookingCTA renders on detail page

@@ -31,6 +31,8 @@ app/
     submit/route.ts     POST — validates and stores a place submission
     events/route.ts     POST — validates and stores an analytics event
   error.tsx, loading.tsx, not-found.tsx
+  global-error.tsx      Shown when the root layout itself crashes
+  fonts.ts              Fonts shared by layout.tsx and global-error.tsx
   icon.tsx, apple-icon.tsx, opengraph-image.tsx   Generated images
   manifest.ts, robots.ts, sitemap.ts
 

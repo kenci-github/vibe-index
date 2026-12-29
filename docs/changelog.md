@@ -151,3 +151,13 @@
 ### Removed
 - `restore.sql` and `migrate-backup.sql`: running them would have dropped live city data
 - `visual-verify` and `design-check` specs, which mostly took screenshots
+
+---
+
+## Root error page (2026-12-29)
+
+### Added
+- `app/global-error.tsx`: a branded page with a "Try again" button for when the root layout itself crashes
+
+### Changed
+- Fonts are defined in `app/fonts.ts`, shared by the layout and the root error page
